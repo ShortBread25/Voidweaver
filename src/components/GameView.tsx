@@ -35,7 +35,7 @@ export default function GameView({
     <div className="absolute inset-0 bg-black">
       <canvas ref={canvasRef} className="h-full w-full" style={{ cursor: 'crosshair' }} />
       {h?.cinematic && (
-        <div key={h.cinematic.key} className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-transparent px-6 text-center">
+        <div key={h.cinematic.key} className="pointer-events-none absolute inset-0 z-40 flex items-start justify-center bg-transparent px-6 pt-8 text-center md:pt-10">
           <div className="cinematic-enter max-w-3xl">
             <div className="mb-4 font-display text-[10px] [font-variant:small-caps] tracking-[0.55em] text-cyan-200/80">
               {h.cinematic.kind === 'world' ? 'REALITY TRANSIT' : h.cinematic.kind === 'boss' && h.cinematic.subtitle === 'ALL BOSSES · ONE GAUNTLET' ? 'PANTHEON STORM-IN' : h.cinematic.kind === 'boss' ? 'THREAT DETECTED' : 'ENTITY COLLAPSE'}
