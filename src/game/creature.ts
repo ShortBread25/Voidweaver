@@ -389,6 +389,10 @@ export function drawBossCreature(
   } else if (n.includes('star-eater') || n.includes('constellation butcher') || n.includes('nihil')) {
     for(let i=0;i<16;i++){const a=i*TAU/16+t*.06, rr=r*(1.35+(i%3)*.16), px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr*.72; poly([[px,py],[px+Math.cos(a)*r*.42,py+Math.sin(a)*r*.42],[px+Math.cos(a+.12)*r*.12,py+Math.sin(a+.12)*r*.12]],'#f8f4ff',color,r*.025);}
     ring(r*2.05,r*.5,t*.12,'#ffffff',r*.035);
+  } else if (n.includes('zhar-kul')) {
+    for(let i=0;i<10;i++){const a=i*TAU/10+t*.1, px=x+Math.cos(a)*r*.92,py=y+Math.sin(a)*r*.62; poly([[px,py],[px+Math.cos(a)*r*.78,py+Math.sin(a)*r*.78],[px+Math.cos(a+.2)*r*.16,py+Math.sin(a+.2)*r*.16]],'#ff5b43','#ffd0a6',r*.04);}
+    poly([[x-r*.62,y+r*.08],[x-r*.25,y+r*.55],[x,y+r*.22],[x+r*.25,y+r*.55],[x+r*.62,y+r*.08],[x,y-r*.12]],'#08020a','#ff8b72',r*.045);
+    ring(r*1.72,r*.44,t*.22,'#ff4d4d',r*.045);
   } else if (n.includes('ophelia nox')) {
     for(let i=0;i<5;i++){const a=i*TAU/5+t*.16; const px=x+Math.cos(a)*r*1.4,py=y+Math.sin(a)*r*.9; orb(px,py,r*.19,'#e7d7ff','#281342');}
     ring(r*1.7,r*.22,-.6,'#e3c9ff',r*.05);
