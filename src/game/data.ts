@@ -97,7 +97,6 @@ export const SHOP: ShopItem[] = [
   { id: 'crush', name: 'Gravity Crush', icon: '◉', desc: 'Singularity crush damage +22% per level.', max: 6, base: 90 },
   { id: 'horizon', name: 'Event Horizon Reach', icon: '◎', desc: 'Singularity pull radius +2.5 per level.', max: 5, base: 80 },
   { id: 'nova', name: 'Nova Barrage', icon: '✦', desc: 'Multiplicity projectile damage +16% and faster fire per level.', max: 6, base: 90 },
-  { id: 'hawking', name: 'Hawking Amplifier', icon: '☄', desc: 'Hawking Detonation damage +25% and wider shockwave per level.', max: 5, base: 110 },
   { id: 'plating', name: 'Horizon Plating', icon: '⛨', desc: '+20 max health per level.', max: 6, base: 70 },
   { id: 'legs', name: 'Warp Legs', icon: '⋔', desc: '+7% movement speed per level.', max: 5, base: 70 },
   { id: 'siphon', name: 'Stardust Siphon', icon: '✧', desc: '+10% stardust and wider auto-collect per level.', max: 5, base: 80 },
