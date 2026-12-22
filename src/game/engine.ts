@@ -64,11 +64,12 @@ interface Enemy {
   id: number; kind: Kind; x: number; z: number; kx: number; kz: number; hp: number; max: number; r: number;
   speed: number; dmg: number; val: number; spawnT: number; atk: number; pulledT: number; flash: number;
   color: string; color2: string; shape: Shape; arms: number; boss?: BossState; def?: BossDef; hx: number; hz: number;
-  wob: number; dead: boolean; name?: string;
+  wob: number; dead: boolean; name?: string; introT?: number;
 }
 interface Proj { x: number; z: number; vx: number; vz: number; r: number; dmg: number; life: number; friendly: boolean; color: string; dead?: boolean }
 interface Orb { x: number; z: number; val: number; t: number; vx: number; vz: number; dead?: boolean }
 interface Part { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; size: number; color: string }
+interface BossDeathVisual { def: BossDef; x: number; z: number; t: number; dur: number }
 interface Ring { x: number; z: number; r: number; max: number; t: number; dur: number; color: string }
 interface Zone { x: number; z: number; r: number; t: number; dur: number; dmg: number; color: string }
 interface FText { x: number; y: number; z: number; text: string; t: number; color: string; size: number }
@@ -141,6 +142,7 @@ export class Engine {
   cinematic: null | { kind: 'world' | 'boss' | 'death'; title: string; subtitle: string; lore: string; key: number } = null;
   cinematicTimer = 0;
   cinematicKey = 0;
+  bossDeath: BossDeathVisual | null = null;
   hazard: Hazard = null;
   combo: { text: string; t: number } | null = null;
 
@@ -459,7 +461,7 @@ export class Engine {
     const e: Enemy = {
       id: this.nextId++, kind: 'boss', x: q.x, z: q.z, kx: 0, kz: 0, hp, max: hp, r: d.size, speed: d.speed * this.speedM, dmg,
       val: (m === 'tyrant' ? 600 : m === 'finale-grey' ? 800 : m === 'finale-all' ? 80 : m === 'endless' ? 150 + this.wave * 5 : 120 + this.worldBase * 25),
-      spawnT: 1.4, atk: 1.5, pulledT: -99, flash: 0, color: d.color, color2: d.color2, shape: d.shape, arms: d.arms, def: d, hx: q.x, hz: q.z, wob: Math.random() * 10, dead: false, name: d.name,
+      spawnT: 1.4, atk: 1.5, pulledT: -99, flash: 0, color: d.color, color2: d.color2, shape: d.shape, arms: d.arms, def: d, hx: q.x, hz: q.z, wob: Math.random() * 10, dead: false, name: d.name, introT: 0,
       boss: { cd: 2 + Math.random(), ai: Math.floor(Math.random() * d.attacks.length), list: d.attacks, cur: null },
     };
     this.enemies.push(e);
@@ -629,7 +631,7 @@ export class Engine {
     this.rings.push({ x: e.x, z: e.z, r: 1, max: e.r * 2.5, t: 0, dur: 0.4, color: e.color });
     audio.play('kill');
     if (infinite) this.pushText(e.x, 3 + e.r, e.z, '∞', '#ffffff', 3);
-    if (boss) { this.shake = Math.max(this.shake, 0.9); this.flash = 0.6; this.combo = { text: `${e.name} DEFEATED`, t: 2.5 }; this.showCinematic('death', e.name || 'BOSS DEFEATED', 'THE FORM UNRAVELS INTO STARDUST', 'The signal survives the collapse. It is closer now.', 1.8); audio.play('snap'); }
+    if (boss) { this.shake = Math.max(this.shake, 1.15); this.flash = 0.32; this.combo = { text: `${e.name} DEFEATED`, t: 2.5 }; this.bossDeath = { def: e.def!, x: e.x, z: e.z, t: 0, dur: 1.8 }; this.showCinematic('death', e.name || 'BOSS DEFEATED', 'THE FORM UNRAVELS INTO STARDUST', 'The signal survives the collapse. It is closer now.', 1.8); audio.play('snap'); }
     const mend = this.lv('mend');
     if (mend > 0) this.p.hp = Math.min(this.p.max, this.p.hp + 1.2 * mend);
     if (!this.ult.active) this.meter = Math.min(100, this.meter + (boss ? 25 : 2));
@@ -793,6 +795,7 @@ export class Engine {
     this.texts = this.texts.filter((f) => f.t > 0);
     this.flash = Math.max(0, this.flash - dt * 1.5);
     this.hurtFlash = Math.max(0, this.hurtFlash - dt * 2.5);
+    if (this.bossDeath) { this.bossDeath.t += dt; if (this.bossDeath.t >= this.bossDeath.dur) this.bossDeath = null; }
   }
 
   findAim(): Enemy | null {
@@ -992,6 +995,12 @@ export class Engine {
           const next = this.bossQueue.shift()!;
           this.showCinematic('boss', next.def.name, next.def.title, `PANTHEON ${24 - this.bossQueue.length} / ${this.cfg.rushCount === 12 ? 12 : 24} · THE NEXT CHALLENGER ENTERS`, 1.5);
           this.spawnBoss(next);
+        } else if (finished === 'boss' && this.waveState === 'intro' && this.bossQueue.length) {
+          const waiting = this.bossQueue.splice(0);
+          waiting.forEach((entry) => this.spawnBoss(entry));
+          this.waveState = 'fight';
+          this.rollHazard();
+          this.syncMusicLight();
         }
       }
       return;
@@ -1065,6 +1074,7 @@ export class Engine {
       if (e.dead) continue;
       e.flash -= dt;
       e.atk -= dt;
+      if (e.kind === 'boss') e.introT = Math.min(3.2, (e.introT || 0) + dt);
       if (e.spawnT > 0) { e.spawnT -= dt; continue; }
       const dx = p.x - e.x, dz = p.z - e.z;
       const d = Math.hypot(dx, dz) || 1;
@@ -1274,9 +1284,17 @@ export class Engine {
   // ------------------------------------------------------------ rendering
   setCam() {
     const c = this.cam, p = this.p;
-    const DIST = 15;
+    const focusBoss = this.cinematic?.kind === 'boss' ? this.enemies.find((e) => e.kind === 'boss' && !e.dead) : null;
+    const introQueue = this.cinematic?.kind === 'boss' ? this.bossQueue[0] : null;
+    const death = this.cinematic?.kind === 'death' ? this.bossDeath : null;
+    const targetX = death?.x ?? focusBoss?.x ?? introQueue?.x ?? p.x;
+    const targetZ = death?.z ?? focusBoss?.z ?? introQueue?.z ?? p.z;
+    const cinematicFocus = !!(focusBoss || introQueue || death);
+    const DIST = cinematicFocus ? 10.5 : 15;
     c.fx = Math.sin(c.yaw); c.fz = Math.cos(c.yaw); c.rx = Math.cos(c.yaw); c.rz = -Math.sin(c.yaw);
-    c.x = p.x - c.fx * DIST; c.z = p.z - c.fz * DIST; c.y = 7;
+    const targetCamX = targetX - c.fx * DIST, targetCamZ = targetZ - c.fz * DIST;
+    const blend = cinematicFocus ? 0.13 : 0.18;
+    c.x += (targetCamX - c.x) * blend; c.z += (targetCamZ - c.z) * blend; c.y += ((cinematicFocus ? 5.2 : 7) - c.y) * blend;
   }
 
   /** camera-space transform; returns false when behind camera */
@@ -1624,7 +1642,7 @@ export class Engine {
       const { x, y, s, d } = this.pb; const cp = { x, y, s };
       items.push({ d, fn: () => {
         const spawnA = e.spawnT > 0 ? 0.25 + 0.4 * Math.abs(Math.sin(t * 20)) : 1;
-        if (e.kind === 'boss') drawBossCreature(ctx, cp.x, cp.y, e.r * cp.s, e.color, e.color2, e.def?.name || e.name || 'Unknown Boss', e.arms, t + e.wob, spawnA, e.flash > 0 ? 1 : 0);
+        if (e.kind === 'boss') drawBossCreature(ctx, cp.x, cp.y, e.r * cp.s * 1.08, e.color, e.color2, e.def?.name || e.name || 'Unknown Boss', e.arms, t + e.wob, spawnA, e.flash > 0 ? 1 : 0, clamp((e.introT || 0) / 2.8, 0, 1));
         else drawCreature(ctx, cp.x, cp.y, e.r * cp.s, e.color, e.color2, e.shape, e.arms, t + e.wob, spawnA, e.flash > 0 ? 1 : 0);
         if (e.kind === 'dummy') {
           ctx.fillStyle = '#7fe9ff'; ctx.font = `${Math.max(10, 0.6 * cp.s)}px monospace`; ctx.textAlign = 'center';
@@ -1638,6 +1656,26 @@ export class Engine {
           ctx.fillStyle = e.color; ctx.font = `bold ${Math.max(10, 0.7 * cp.s)}px sans-serif`; ctx.textAlign = 'center';
           ctx.fillText(e.name.toUpperCase(), cp.x, cp.y - e.r * cp.s * 1.7);
         }
+      } });
+    }
+    // Boss death: keep the defeated form visible as it fractures and implodes.
+    const collapse = this.bossDeath;
+    if (collapse && this.proj(collapse.x, 2.2, collapse.z, this.pb)) {
+      const { x, y, s, d } = this.pb; const cp = { x, y, s };
+      items.push({ d, fn: () => {
+        const k = clamp(collapse.t / collapse.dur, 0, 1);
+        const swell = 1 + Math.sin(k * Math.PI) * 0.22;
+        drawBossCreature(ctx, cp.x, cp.y, collapse.def.size * cp.s * (1 - k * 0.68) * swell, collapse.def.color, collapse.def.color2, collapse.def.name, collapse.def.arms, t + k * 8, 1 - k, 1 - k, 1);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        const ringR = collapse.def.size * cp.s * (0.55 + k * 2.8);
+        ctx.strokeStyle = hexA(collapse.def.color, (1-k)*0.8); ctx.lineWidth = Math.max(1, cp.s * (0.12-k*0.06));
+        ctx.beginPath(); ctx.ellipse(cp.x, cp.y, ringR, ringR * 0.42, k * 1.8, 0, TAU); ctx.stroke();
+        const coreR = Math.max(1, collapse.def.size * cp.s * (0.42 * (1-k)));
+        const core = ctx.createRadialGradient(cp.x, cp.y, 0, cp.x, cp.y, coreR * 2.4);
+        core.addColorStop(0, `rgba(0,0,0,${0.95*(1-k)})`); core.addColorStop(0.55, hexA(collapse.def.color, (1-k)*0.45)); core.addColorStop(1, hexA(collapse.def.color, 0));
+        ctx.fillStyle = core; ctx.beginPath(); ctx.arc(cp.x, cp.y, coreR * 2.4, 0, TAU); ctx.fill();
+        for (let i=0;i<18;i++) { const a=i*2.399+k*5, rr=ringR*(0.35+(i%4)*0.16); const px=cp.x+Math.cos(a)*rr, py=cp.y+Math.sin(a)*rr*0.55; ctx.fillStyle=hexA(i%2?'#ffffff':collapse.def.color,(1-k)*0.9); ctx.save(); ctx.translate(px,py); ctx.rotate(a+k*4); ctx.fillRect(-Math.max(1,cp.s*.08),-Math.max(1,cp.s*.16),Math.max(2,cp.s*.16),Math.max(2,cp.s*.32)); ctx.restore(); }
+        ctx.restore();
       } });
     }
     // player
