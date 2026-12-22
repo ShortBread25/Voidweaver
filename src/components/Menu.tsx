@@ -87,7 +87,8 @@ export default function Menu({
     onUpdate((p) => ({ ...p, tyrantIdx: n }));
   };
   const nextWorld = Math.min(profile.progress, 23);
-  const done = profile.progress >= 24;
+  const chapterOneDone = profile.progress >= 12;
+  const allWorldsDone = profile.progress >= 24;
   const tBest = def ? profile.stars['t' + (ty + 1)] || 0 : 0;
   const rushTime = (seconds: number) => seconds ? `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(2).padStart(5, '0')}` : '—';
   const bossMsg = (
@@ -113,7 +114,7 @@ export default function Menu({
         <div className="flex w-full max-w-md flex-col gap-3 pb-8">
           <div>
             <div className="font-display text-5xl font-black leading-none text-transparent bg-clip-text bg-gradient-to-b from-white via-fuchsia-200 to-violet-500 drop-shadow-[0_0_24px_rgba(179,107,255,0.7)] md:text-6xl">VOID<br />WEAVER</div>
-            <div className="mt-2 text-xs text-violet-300/80">A spider made of black holes. Twelve worlds. One hunger.</div>
+            <div className="mt-2 text-xs text-violet-300/80">A spider made of black holes. Twenty-four worlds. One hunger.</div>
           </div>
           <button onClick={onAccounts} className="flex w-fit cursor-pointer items-center gap-2 rounded-full border border-violet-400/40 bg-black/60 px-3 py-1.5 text-xs hover:bg-violet-900/50">
             <span className="text-lg">🕷</span><span className="font-display font-bold text-fuchsia-200">{profile.name}</span>
@@ -121,12 +122,12 @@ export default function Menu({
             <span className="text-white/50">· switch / import ▾</span>
           </button>
           <StarSelect value={profile.star} onChange={(n) => onUpdate((p) => ({ ...p, star: n }))} />
-          <Btn variant="primary" onClick={onStory}>▶ {done ? 'Replay Story · World 1' : profile.progress > 0 ? `Continue · World ${nextWorld + 1}` : 'Story Mode · World 1'}</Btn>
+          <Btn variant="primary" onClick={onStory}>▶ {allWorldsDone ? 'Replay Story · World 1' : profile.progress > 0 ? `Continue · World ${nextWorld + 1}` : 'Story Mode · World 1'}</Btn>
           <div className="grid grid-cols-2 gap-2">
             <Btn onClick={onWorlds}>World Select</Btn>
             <Btn onClick={onEndless}>∞ Abyssal Loop</Btn>
           </div>
-          {done && <Btn variant="gold" onClick={onFinale}>✦ The Final Choice (Dual Endings)</Btn>}
+          {chapterOneDone && <Btn variant="gold" onClick={onFinale}>✦ The Final Choice (Dual Endings)</Btn>}
           <Panel className="w-full">
             <div className="font-display text-xs font-black tracking-[0.28em] text-fuchsia-200">PANTHEON OF THE SINGULARITY</div>
             <div className="mt-1 text-[11px] text-white/55">TRUE BOSS RUSH · sequential boss fights · no regular waves</div>
