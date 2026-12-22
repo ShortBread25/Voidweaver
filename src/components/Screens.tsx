@@ -76,7 +76,7 @@ export function ProfileScreen({
                 <div key={n} className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ${n === current ? 'border-fuchsia-300 bg-fuchsia-900/30' : 'border-white/10 bg-white/5'}`}>
                   <div>
                     <div className="font-display text-sm font-bold">{n}{n === current && <span className="ml-2 text-[10px] text-fuchsia-300">ACTIVE</span>}</div>
-                    <div className="text-[11px] text-white/60">Worlds {p.progress}/12 · ✧ {Math.floor(p.stardust)} · {p.endings.grey || p.endings.all ? 'Endings ' + (+p.endings.grey + +p.endings.all) + '/2' : 'story in progress'}</div>
+                    <div className="text-[11px] text-white/60">Worlds {p.progress}/24 · ✧ {Math.floor(p.stardust)} · {p.endings.grey || p.endings.all ? 'Endings ' + (+p.endings.grey + +p.endings.all) + '/2' : 'story in progress'}</div>
                   </div>
                   <div className="flex gap-1.5">
                     <Btn small variant="primary" onClick={() => onSelect(n)}>Login</Btn>
