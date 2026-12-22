@@ -951,7 +951,7 @@ export class Engine {
         this.cinematic = null;
         if (this.cfg.mode === 'bossrush' && finished === 'boss' && this.waveState === 'intro' && !this.enemies.some((e) => !e.dead)) {
           const first = this.bossQueue.shift();
-          if (first) { this.showCinematic('boss', first.def.name, first.def.title, 'THE FIRST CHALLENGER ENTERS THE ARENA.', 1.5); this.spawnBoss(first); }
+          if (first) { this.waveState = 'fight'; this.showCinematic('boss', first.def.name, first.def.title, 'THE FIRST CHALLENGER ENTERS THE ARENA.', 1.5); this.spawnBoss(first); }
         } else if (this.cfg.mode === 'bossrush' && finished === 'death' && this.bossQueue.length) {
           const next = this.bossQueue.shift()!;
           this.showCinematic('boss', next.def.name, next.def.title, `PANTHEON ${24 - this.bossQueue.length} / ${this.cfg.rushCount === 12 ? 12 : 24} · THE NEXT CHALLENGER ENTERS`, 1.5);
