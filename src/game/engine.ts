@@ -669,8 +669,6 @@ export class Engine {
     if (this.cinematic) {
       // Cinematics retain the live simulation/render but freeze player control and attacks.
       this.updateEnemies(dt);
-      this.updateProjs(dt);
-      this.updateZones(dt);
       this.updateWaves(dt);
       this.syncMusicLight();
       return;
@@ -1085,8 +1083,14 @@ export class Engine {
       if (e.dead) continue;
       e.flash -= dt;
       e.atk -= dt;
+      if (this.cinematic) {
+        if (e.kind === 'boss' && this.cinematic.kind === 'boss') {
+          e.introT = Math.min(3.2, (e.introT || 0) + dt);
+          e.spawnT = Math.max(0, e.spawnT - dt);
+        }
+        continue;
+      }
       if (e.kind === 'boss') e.introT = Math.min(3.2, (e.introT || 0) + dt);
-      if (e.kind === 'boss' && this.cinematic?.kind === 'boss') { e.spawnT = Math.max(0, e.spawnT - dt); continue; }
       if (e.spawnT > 0) { e.spawnT -= dt; continue; }
       const dx = p.x - e.x, dz = p.z - e.z;
       const d = Math.hypot(dx, dz) || 1;
