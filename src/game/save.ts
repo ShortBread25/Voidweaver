@@ -16,6 +16,7 @@ export interface Profile {
   star: number; // selected difficulty
   tutorialDone: boolean;
   bestLoop: number;
+  bossRushBest: { chapter1: number; multiverse: number };
   totals: { kills: number; bosses: number; detonations: number; stardust: number };
 }
 
@@ -55,6 +56,7 @@ export const newProfile = (name: string): Profile => ({
   star: 1,
   tutorialDone: false,
   bestLoop: 0,
+  bossRushBest: { chapter1: 0, multiverse: 0 },
   totals: { kills: 0, bosses: 0, detonations: 0, stardust: 0 },
 });
 
@@ -63,6 +65,7 @@ const sanitize = (p: any): Profile => {
   const merged: Profile = { ...base, ...p };
   merged.endings = { ...base.endings, ...(p?.endings || {}) };
   merged.totals = { ...base.totals, ...(p?.totals || {}) };
+  merged.bossRushBest = { ...base.bossRushBest, ...(p?.bossRushBest || {}) };
   merged.upgrades = { ...(p?.upgrades || {}) };
   merged.stars = { ...(p?.stars || {}) };
   if (!Array.isArray(merged.skins) || !merged.skins.includes('void')) merged.skins = ['void', ...(merged.skins || [])];
