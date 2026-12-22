@@ -110,3 +110,8 @@ export const SKINS: Record<string, { name: string; desc: string; ring: string; r
   void: { name: 'Voidweaver', desc: 'The original spider of black holes.', ring: '#b36bff', ring2: '#ff9a3c', glow: '#8a4bff' },
   grey: { name: 'Grey Hole', desc: 'Passive stardust-magnet aura and 20% faster cooldowns.', ring: '#d4d6dd', ring2: '#8e919c', glow: '#aab0c0' },
 };
+
+
+// Expansion registry: Chapter 2 is additive and leaves all v2 world/Tyrant IDs intact.
+export { CHAPTER_TWO_WORLDS, LOST_TWIN_LORE, CHAPTER_TWO_ENDINGS, EVERFROST_SKIN, RELEASER, SINGULARITY_ARACHNID, isChapterTwoUnlocked } from './expansion';
+export type { ChapterTwoWorld, WorldHazard, HazardKind } from './expansion';
