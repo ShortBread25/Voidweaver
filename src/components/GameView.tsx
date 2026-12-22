@@ -57,6 +57,9 @@ export default function GameView({
             <div className="absolute right-4 top-14 text-right">
               <div className="font-display text-lg font-bold text-amber-300 drop-shadow">✧ {h.dust}</div>
               <div className="text-[11px] text-violet-300">Score {h.score}</div>
+              <div className={`mt-1 font-display text-sm font-black ${h.style === 'VOID-GOD' ? 'text-cyan-200 drop-shadow-[0_0_12px_#7fe9ff]' : 'text-amber-200'}`}>STYLE · {h.style}</div>
+              <div className="mt-1 h-1.5 w-32 overflow-hidden rounded bg-white/10"><div className="h-full bg-gradient-to-r from-violet-500 via-fuchsia-400 to-cyan-200 transition-all" style={{ width: `${Math.max(0, Math.min(100, h.styleProgress * 100))}%` }} /></div>
+              {h.styleBonus > 0 && <div className="text-[10px] text-cyan-200">+{h.styleBonus}% STARDUST</div>}
               {h.hazard && <div className="mt-1 font-display text-[10px] text-fuchsia-300">⚡ CHAOS: {h.hazard.toUpperCase()}</div>}
             </div>
           )}
@@ -96,6 +99,7 @@ export default function GameView({
                 <div className="h-2 overflow-hidden rounded bg-white/10"><div className={`h-full ${h.dashOwned ? 'bg-cyan-300' : 'bg-white/20'}`} style={{ width: `${h.dashOwned ? h.dash * 100 : 0}%` }} /></div>
                 {!h.dashOwned && <div className="text-center text-white/40">buy in shop</div>}
               </div>
+              <button onClick={() => eng()?.tryTether()} className={`rounded-lg border px-3 py-2 font-display text-[10px] ${h.tether ? 'border-cyan-200 bg-cyan-900/80 text-cyan-100' : 'border-cyan-300/30 bg-black/60 text-cyan-200'}`}>{h.tether ? 'RELEASE WEB · F' : 'WEB TETHER · F'}</button>
               <div className="w-44">
                 <div className={`mb-0.5 text-center font-display ${h.ultState === 'ready' ? 'text-amber-300' : 'text-white/70'}`}>
                   {h.ultState === 'locked' ? '🔒 SPIDER SLASH MAXILLA (R)' : h.ultState === 'disabled' ? '✖ R DISABLED (4★)' : h.ultState === 'ready' ? '⚡ PRESS R — SPIDER SLASH!' : 'SPIDER SLASH MAXILLA (R)'}
@@ -108,7 +112,7 @@ export default function GameView({
           </div>
 
           <div className="absolute bottom-3 right-4 hidden text-right text-[10px] leading-relaxed text-white/45 md:block">
-            WASD move · Q/E turn · J / Click attack<br />Space / Right-click stance · 1/2 pick stance<br />Shift dash · R ultimate · P pause
+            WASD move · Q/E turn · J / Click attack<br />Space stance · 1/2 pick · F / Right-click web tether<br />Shift dash · R ultimate · P pause
           </div>
 
           {/* tutorial */}
