@@ -1147,7 +1147,7 @@ export class Engine {
     const b = e.boss!;
     const p = this.p;
     const phase = e.hp / e.max < 0.33 ? 2 : e.hp / e.max < 0.66 ? 1 : 0;
-    const DUR: Record<AttackType, number> = { ring: 1.4, aimed: 1.5, spiral: 3, charge: 2.1, slam: 1.9, summon: 1.4, pull: 2.3, rain: 2.6 };
+    const DUR: Record<AttackType, number> = { ring: 1.4, aimed: 1.5, spiral: 3, charge: 2.1, slam: 1.9, summon: 1.4, pull: 2.3, rain: 2.6, crossbeam: 1.9, gravitywell: 2.4, icewall: 2.2, rewind: 2.5, meteor: 2.8, stardrain: 2.6 };
     if (!b.cur) {
       let mx = 0, mz = 0;
       if (d > 19) { mx = nx; mz = nz; } else if (d < 10) { mx = -nx; mz = -nz; }
@@ -1218,6 +1218,75 @@ export class Engine {
         while (c.acc > 0.28) {
           c.acc -= 0.28;
           this.zones.push({ x: clamp(p.x + rnd(-14, 14), -ARENA, ARENA), z: clamp(p.z + rnd(-14, 14), -ARENA, ARENA), r: 5, t: 0, dur: 0.9, dmg: e.dmg, color: e.color });
+        }
+        break;
+      }
+      case 'crossbeam': {
+        // Two clearly separated crossing volleys: step through the gaps.
+        if (c.n < 2 && c.t > 0.62 + c.n * 0.48) {
+          c.n++;
+          const base = Math.atan2(p.x - e.x, p.z - e.z) + (c.n === 1 ? 0 : Math.PI / 2);
+          for (let i = -2; i <= 2; i++) shoot(base + i * 0.12, 20, 0.82);
+          this.rings.push({ x: e.x, z: e.z, r: 1, max: e.r * 2.4, t: 0, dur: 0.42, color: e.color });
+        }
+        break;
+      }
+      case 'gravitywell': {
+        if (c.n === 0) {
+          c.n = 1;
+          this.zones.push({ x: e.x, z: e.z, r: e.r + 9, t: 0, dur: 2.0, dmg: e.dmg * 0.75, color: e.color });
+          this.rings.push({ x: e.x, z: e.z, r: 1, max: e.r + 10, t: 0, dur: 0.65, color: e.color });
+        }
+        if (c.t > 0.35 && c.t < 2.1) {
+          const vx = e.x - p.x, vz = e.z - p.z, dist = Math.hypot(vx, vz) || 1;
+          if (dist < e.r + 12) { p.x += vx / dist * 5.5 * dt; p.z += vz / dist * 5.5 * dt; }
+        }
+        break;
+      }
+      case 'icewall': {
+        // Staggered parallel lanes leave a readable escape gap.
+        if (c.n === 0 && c.t > 0.72) {
+          c.n = 1;
+          const base = Math.atan2(p.x - e.x, p.z - e.z);
+          for (let lane = -2; lane <= 2; lane++) {
+            const a = base + lane * 0.2;
+            shoot(a, 15, 0.72);
+            if (lane !== 0) shoot(a + Math.PI * 0.18, 13, 0.65);
+          }
+          this.rings.push({ x: e.x, z: e.z, r: 1, max: e.r * 2.8, t: 0, dur: 0.55, color: '#bff7ff' });
+        }
+        break;
+      }
+      case 'rewind': {
+        if (c.n === 0) {
+          c.n = 1; c.dx = p.x; c.dz = p.z;
+          this.zones.push({ x: c.dx, z: c.dz, r: 5.5, t: 0, dur: 1.15, dmg: e.dmg * 0.8, color: e.color });
+          this.pushText(c.dx, 2.5, c.dz, 'REWIND MARK', e.color, 0.9);
+        }
+        if (c.t > 1.35 && c.t < 2.2) {
+          const vx = c.dx - p.x, vz = c.dz - p.z, dist = Math.hypot(vx, vz);
+          if (dist > 0.8) { p.x += vx / dist * Math.min(9, dist * 2) * dt; p.z += vz / dist * Math.min(9, dist * 2) * dt; }
+        }
+        break;
+      }
+      case 'meteor': {
+        c.acc += dt;
+        while (c.acc > 0.62) {
+          c.acc -= 0.62;
+          const tx = clamp(p.x + rnd(-7, 7), -ARENA + 2, ARENA - 2);
+          const tz = clamp(p.z + rnd(-7, 7), -ARENA + 2, ARENA - 2);
+          this.zones.push({ x: tx, z: tz, r: 4.2, t: 0, dur: 0.82, dmg: e.dmg * 1.15, color: '#ffbd72' });
+          this.rings.push({ x: tx, z: tz, r: 0.5, max: 4.2, t: 0, dur: 0.72, color: '#ffbd72' });
+        }
+        break;
+      }
+      case 'stardrain': {
+        c.acc += dt;
+        while (c.acc > 0.32) {
+          c.acc -= 0.32;
+          c.a += 0.48;
+          for (let i = -1; i <= 1; i++) shoot(c.a + i * 0.13, 17, 0.72);
+          shoot(c.a + Math.PI, 14, 0.62);
         }
         break;
       }
