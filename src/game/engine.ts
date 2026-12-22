@@ -1535,7 +1535,8 @@ export class Engine {
       const { x, y, s, d } = this.pb; const cp = { x, y, s };
       items.push({ d, fn: () => {
         const spawnA = e.spawnT > 0 ? 0.25 + 0.4 * Math.abs(Math.sin(t * 20)) : 1;
-        if (e.kind === 'boss') drawBossCreature(ctx, cp.x, cp.y, e.r * cp.s, e.color, e.color2, e.def?.name || e.name || 'Unknown Boss', e.arms, t + e.wob, spawnA, e.flash > 0 ? 1 : 0);\n        else drawCreature(ctx, cp.x, cp.y, e.r * cp.s, e.color, e.color2, e.shape, e.arms, t + e.wob, spawnA, e.flash > 0 ? 1 : 0);
+        if (e.kind === 'boss') drawBossCreature(ctx, cp.x, cp.y, e.r * cp.s, e.color, e.color2, e.def?.name || e.name || 'Unknown Boss', e.arms, t + e.wob, spawnA, e.flash > 0 ? 1 : 0);
+        else drawCreature(ctx, cp.x, cp.y, e.r * cp.s, e.color, e.color2, e.shape, e.arms, t + e.wob, spawnA, e.flash > 0 ? 1 : 0);
         if (e.kind === 'dummy') {
           ctx.fillStyle = '#7fe9ff'; ctx.font = `${Math.max(10, 0.6 * cp.s)}px monospace`; ctx.textAlign = 'center';
           ctx.fillText('TARGET DUMMY', cp.x, cp.y - e.r * cp.s * 1.5);
