@@ -260,7 +260,7 @@ export default function App() {
       <>
         <Menu
           profile={p} onUpdate={update}
-          onStory={() => startStory(p.progress >= 12 ? 0 : Math.min(p.progress, 11))}
+          onStory={() => startStory(p.progress >= 24 ? 0 : Math.min(p.progress, 23))}
           onWorlds={() => setScreen('worlds')}
           onEndless={() => startGame('endless')}
           onBossRush={(count) => startGame('bossrush', 0, 0, count)}
