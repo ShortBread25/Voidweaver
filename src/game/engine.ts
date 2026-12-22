@@ -1465,6 +1465,89 @@ export class Engine {
     return out;
   }
 
+  drawBossCinematicFX() {
+    const cinematic = this.cinematic;
+    if (!cinematic || (cinematic.kind !== 'boss' && cinematic.kind !== 'death')) return;
+    const ctx = this.ctx, W = this.W, H = this.H;
+    const duration = cinematic.kind === 'death' ? 1.8 : (cinematic.subtitle === 'ALL BOSSES · ONE GAUNTLET' ? 3.2 : 3);
+    const p = clamp(1 - this.cinematicTimer / duration, 0, 1);
+    const cx = W * 0.5, cy = H * 0.48;
+    const intro = cinematic.kind === 'boss';
+    const color = intro ? this.theme.accent : '#e9e3ff';
+    const fade = intro ? clamp((1 - p) * 1.35, 0, 1) : clamp(1 - p * 0.92, 0, 1);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // A transparent dimensional aperture keeps the live 3D arena readable.
+    const pulse = 0.5 + 0.5 * Math.sin(this.clock * 7);
+    const halo = ctx.createRadialGradient(cx, cy, 2, cx, cy, Math.max(W, H) * 0.48);
+    halo.addColorStop(0, hexA(color, intro ? 0.025 + pulse * 0.025 : 0.07 * fade));
+    halo.addColorStop(0.55, hexA(color, 0.012 * fade));
+    halo.addColorStop(1, hexA(color, 0));
+    ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H);
+
+    if (intro) {
+      const open = 0.25 + p * 1.1;
+      for (let layer = 0; layer < 3; layer++) {
+        const rx = Math.min(W, H) * (0.12 + open * (0.16 + layer * 0.13));
+        ctx.strokeStyle = hexA(layer === 1 ? '#ffffff' : color, fade * (0.42 - layer * 0.08));
+        ctx.lineWidth = Math.max(1.5, 5 - layer);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx * (1.35 + layer * 0.18), rx * (0.34 + layer * 0.05), this.clock * (layer % 2 ? -0.35 : 0.28), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Radial arrival streaks converge on the boss, then flare outward.
+      for (let i = 0; i < 32; i++) {
+        const a = i * Math.PI * 2 / 32 + this.clock * (i % 2 ? 0.12 : -0.08);
+        const inner = Math.min(W, H) * (0.12 + p * 0.08);
+        const outer = Math.min(W, H) * (0.28 + 0.12 * Math.sin(this.clock * 2 + i));
+        ctx.strokeStyle = hexA(i % 4 === 0 ? '#ffffff' : color, fade * (0.18 + pulse * 0.22));
+        ctx.lineWidth = i % 4 === 0 ? 2.5 : 1;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+        ctx.lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer);
+        ctx.stroke();
+      }
+      // A vertical rift gives the entrance a strong silhouette behind the boss.
+      const riftW = W * (0.025 + 0.055 * Math.sin(p * Math.PI));
+      const rg = ctx.createLinearGradient(cx - riftW, 0, cx + riftW, 0);
+      rg.addColorStop(0, hexA(color, 0)); rg.addColorStop(0.5, hexA(color, fade * 0.18)); rg.addColorStop(1, hexA(color, 0));
+      ctx.fillStyle = rg; ctx.fillRect(cx - riftW, 0, riftW * 2, H);
+      for (let i = 0; i < 18; i++) {
+        const a = i * 2.399 + this.clock * 0.8;
+        const rr = Math.min(W, H) * (0.1 + ((i * 7) % 13) / 30 + p * 0.08);
+        const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr * 0.62;
+        ctx.fillStyle = hexA(i % 3 ? '#ffffff' : color, fade * 0.8);
+        ctx.beginPath(); ctx.arc(x, y, 1.5 + (i % 3), 0, Math.PI * 2); ctx.fill();
+      }
+    } else {
+      // The defeated boss collapses into a dark core, with a shock ring and
+      // fragments visibly rushing inward before the cinematic clears.
+      const collapse = p;
+      const radius = Math.min(W, H) * (0.08 + collapse * 0.36);
+      ctx.strokeStyle = hexA('#ffffff', fade * (0.75 - collapse * 0.35));
+      ctx.lineWidth = 5 * (1 - collapse) + 1.5;
+      ctx.beginPath(); ctx.ellipse(cx, cy, radius * 1.35, radius * 0.42, collapse * 2.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = hexA(color, fade * 0.65); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx, cy, radius * (0.35 + collapse), 0, Math.PI * 2); ctx.stroke();
+      const coreR = Math.max(2, Math.min(W, H) * (0.09 * (1 - collapse) + 0.012));
+      const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR * 3.2);
+      core.addColorStop(0, '#000000'); core.addColorStop(0.35, hexA(color, fade * 0.55)); core.addColorStop(1, hexA(color, 0));
+      ctx.fillStyle = core; ctx.beginPath(); ctx.arc(cx, cy, coreR * 3.2, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 28; i++) {
+        const a = i * 2.399 + this.clock * 0.4;
+        const start = Math.min(W, H) * (0.12 + (i % 5) * 0.055);
+        const rr = start * (1 - collapse * 0.78);
+        const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr * 0.62;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(a + collapse * 5);
+        ctx.fillStyle = hexA(i % 3 ? color : '#ffffff', fade * 0.9);
+        ctx.fillRect(-2, -Math.max(4, H * 0.012), 4, Math.max(8, H * 0.024));
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
   render() {
     const ctx = this.ctx;
     const { W, H } = this;
@@ -1478,6 +1561,9 @@ export class Engine {
     this.drawGround();
     this.drawWorld();
     ctx.restore();
+
+    // Dedicated screen-space boss cinematics sit above the live 3D arena.
+    this.drawBossCinematicFX();
 
     // overlays
     if (this.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${this.flash * 0.7})`; ctx.fillRect(0, 0, W, H); }
