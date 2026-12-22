@@ -66,3 +66,14 @@ html, body, #root {
 .scroll-thin::-webkit-scrollbar-thumb { background: rgba(179, 107, 255, 0.4); border-radius: 8px; }
 
 input[type="range"] { accent-color: #b36bff; }
+
+@keyframes cinema-bar-top-in {
+  from { transform: translateY(-105%); }
+  to { transform: translateY(0); }
+}
+@keyframes cinema-bar-bottom-in {
+  from { transform: translateY(105%); }
+  to { transform: translateY(0); }
+}
+.cinema-bar-top { animation: cinema-bar-top-in 520ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
+.cinema-bar-bottom { animation: cinema-bar-bottom-in 520ms cubic-bezier(0.2, 0.75, 0.25, 1) both; }
