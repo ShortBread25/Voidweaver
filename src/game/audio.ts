@@ -1,7 +1,7 @@
 import { loadSettings, saveSettings } from './save';
 
 export type SfxName =
-  | 'click' | 'shoot' | 'crush' | 'switch' | 'detonate' | 'hit' | 'kill' | 'pickup' | 'hurt' | 'buy'
+  | 'click' | 'shoot' | 'crush' | 'switch' | 'hit' | 'kill' | 'pickup' | 'hurt' | 'buy'
   | 'wave' | 'boss' | 'slash' | 'snap' | 'dash' | 'win' | 'lose' | 'deny' | 'bossHit' | 'zone' | 'pulse';
 export type Mood = 'off' | 'menu' | 'battle' | 'boss' | 'shop';
 
@@ -111,12 +111,6 @@ class AudioSys {
       case 'shoot': this.tone(900 + Math.random() * 200, t, 0.12, 'sine', 0.16, d, 280); this.noise(t, 0.05, 0.05, 'highpass', 4000, d); break;
       case 'crush': this.tone(70, t, 0.25, 'sawtooth', 0.14, d, 40); break;
       case 'switch': this.tone(220, t, 0.25, 'sine', 0.3, d, 880); this.tone(440, t, 0.25, 'triangle', 0.15, d, 110); break;
-      case 'detonate':
-        this.tone(180, t, 0.9, 'sine', 0.8, d, 28);
-        this.tone(90, t, 1.1, 'sawtooth', 0.3, d, 20);
-        this.noise(t, 1.0, 0.6, 'lowpass', 3000, d, 80);
-        this.tone(1200, t + 0.02, 0.5, 'triangle', 0.2, d, 200);
-        break;
       case 'hit': this.tone(300, t, 0.06, 'square', 0.07, d, 150); break;
       case 'bossHit': this.tone(140, t, 0.08, 'square', 0.1, d, 80); break;
       case 'kill': this.tone(500, t, 0.18, 'triangle', 0.22, d, 90); this.noise(t, 0.15, 0.12, 'bandpass', 1500, d, 300); break;
