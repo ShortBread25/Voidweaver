@@ -444,6 +444,29 @@ export function drawBossCreature(
       ring(r*(1.2+entrance*2),r*(.55+entrance*.35),t*.45,color,r*.08);
       ctx.beginPath();ctx.moveTo(x-r*(1.5+entrance),y-r*.2);ctx.lineTo(x,y-r*(2+entrance));ctx.lineTo(x+r*(1.5+entrance),y-r*.2);ctx.stroke();
     }
+    // A readable full-body arrival: a burst of radial energy, orbiting shards,
+    // and two expanding dimensional rings around the creature.
+    ctx.strokeStyle = hexA(color, k * 0.72);
+    ctx.lineWidth = Math.max(1.5, r * 0.035);
+    for (let i = 0; i < 18; i++) {
+      const a = i * TAU / 18 + t * 0.08;
+      const inner = r * (1.25 + (i % 3) * 0.12);
+      const outer = r * (2.1 + k * 1.45 + Math.sin(t * 2 + i) * 0.12);
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * inner, y + Math.sin(a) * inner);
+      ctx.lineTo(x + Math.cos(a) * outer, y + Math.sin(a) * outer);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = i * TAU / 12 - t * 0.7;
+      const rr = r * (1.75 + k * 0.9);
+      const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr * 0.62;
+      ctx.fillStyle = hexA(i % 2 ? '#ffffff' : color, k * 0.95);
+      ctx.shadowColor = color; ctx.shadowBlur = r * 0.18;
+      ctx.beginPath(); ctx.arc(px, py, Math.max(1.5, r * (0.025 + k * 0.018)), 0, TAU); ctx.fill();
+    }
+    ring(r * (1.55 + k * 1.7), r * (0.38 + k * 0.24), t * 0.32, '#ffffff', r * 0.035);
+    ring(r * (1.9 + k * 1.1), r * (0.52 + k * 0.3), -t * 0.24, color, r * 0.045);
     ctx.fillStyle = hexA(color, k * pulse * 0.35); ctx.beginPath(); ctx.arc(x,y,r*(1.2+entrance*1.5),0,TAU); ctx.fill();
     ctx.restore();
   }
