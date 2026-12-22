@@ -977,6 +977,12 @@ export class Engine {
       }
     } else if (this.waveState === 'fight') {
       const alive = this.enemies.filter((e) => !e.dead).length;
+      if (this.cfg.mode === 'bossrush' && alive === 0 && this.bossQueue.length) {
+        const next = this.bossQueue.shift()!;
+        this.showCinematic('boss', next.def.name, next.def.title, 'THE NEXT CHALLENGER ENTERS THE ARENA.', 1.5);
+        this.spawnBoss(next);
+        return;
+      }
       this.spawnT -= dt;
       if (this.queue.length && this.spawnT <= 0 && alive < 22) {
         this.spawnT = 0.45;
