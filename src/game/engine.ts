@@ -374,10 +374,10 @@ export class Engine {
         'My reflection is not my twin. I will find the true one.',
         'At the edge, the signal becomes a name I cannot yet speak.',
       ];
-      this.waveTimer = 3.2;
+      this.waveTimer = 0;
       this.showCinematic('world', 'WORLD ' + (w + 1) + ' · ' + this.theme.name, 'A REALITY ON THE VERGE OF COLLAPSE', reflections[w] || 'The signal draws nearer.');
     } else if ((m === 'story' && n === 8) || m === 'tyrant' || m === 'finale-grey' || m === 'finale-all') {
-      this.waveTimer = 3.2;
+      this.waveTimer = 0;
       const bossName = this.bossQueue[0]?.def.name || 'THE TWELVE';
       this.showCinematic('boss', bossName, this.bossQueue[0]?.def.title || 'THE MULTIVERSE CONVERGES', 'The air fractures. Something ancient has noticed you.');
     }
