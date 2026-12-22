@@ -1,4 +1,5 @@
 import { audio } from './audio';
+import { CHAPTER_TWO_WORLDS } from './expansion';
 import { drawBossCreature, drawCreature, hexA } from './creature';
 import {
   AttackType, BossDef, GREY_SPIDER, SKINS, STAR_INFO, Shape, Stance, TYRANTS, WORLDS,
