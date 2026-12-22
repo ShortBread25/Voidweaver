@@ -21,7 +21,7 @@ export interface GameConfig {
 export interface HudState {
   hp: number; maxHp: number; stance: Stance; lock: Stance | null;
   title: string; waveLabel: string; enemies: number; dust: number; score: number;
-  detWindow: number; detReady: boolean; ult: number; ultState: 'locked' | 'disabled' | 'charging' | 'ready';
+  ult: number; ultState: 'locked' | 'disabled' | 'charging' | 'ready';
   dash: number; dashOwned: boolean;
   bossName: string | null; bossHp: number;
   banner: { text: string; sub: string; key: number } | null;
@@ -79,7 +79,6 @@ const TUT_STEPS = [
   { title: 'Turn the camera', text: 'Press Q / E (or ← →) to rotate the camera. It also softly locks on to the nearest enemy.', kind: 'task' as const },
   { title: 'Multiplicity — White Hole', text: 'Press SPACE (or right-click) to switch stance. In Multiplicity, hold J or left-click to blast rapid cosmic projectiles. Hit the dummies 10 times.', kind: 'task' as const },
   { title: 'Singularity — Black Hole', text: 'Switch to Singularity and HOLD J / click near the dummies. Enemies are dragged in and crushed. Pull a dummy for 2 seconds.', kind: 'task' as const },
-  { title: 'Hawking Detonation', text: 'Pull enemies with Singularity, then switch to Multiplicity within 1.5 seconds. BOOM — a massive shockwave. Try it now!', kind: 'task' as const },
   { title: 'The Spider Shop', text: 'After every world the Spider Shop opens for 30 seconds. Spend Stardust to buy abilities (Void Step dash, Starlight Mend) and upgrade every power. Upgrades are saved to your profile.', kind: 'shop' as const },
   { title: 'You are ready, Voidweaver', text: 'Endings, Tyrants, Abyssal Loop and Cosmic Chaos await. R = Spider Slash Maxilla (once unlocked), Shift = dash, P = pause.', kind: 'end' as const },
 ];
@@ -106,7 +105,6 @@ export class Engine {
   // player
   p = { x: 0, z: 0, vx: 0, vz: 0, hp: 100, max: 100, stance: 'S' as Stance, facing: 0, iframes: 0, swCd: 0, fireCd: 0, dashCd: 0, dashT: 0, dvx: 0, dvz: 0, walk: 0, moving: 0, channel: false, crushSnd: 0 };
   cam = { yaw: 0, manual: 0, x: 0, y: 7, z: 0, fx: 0, fz: 1, rx: 1, rz: 0, cp: Math.cos(0.32), sp: Math.sin(0.32) };
-  lastPull = -99;
   pullingNow = 0;
   meter = 0;
   dust = 0;
@@ -131,12 +129,12 @@ export class Engine {
   hazard: Hazard = null;
   combo: { text: string; t: number } | null = null;
 
-  shake = 0; flash = 0; hurtFlash = 0; detFlash = 0;
+  shake = 0; flash = 0; hurtFlash = 0;
   ult = { active: false, t: 0, hit: false, rift: [] as number[], seeds: [] as number[] };
   hudT = 0;
 
   stars: { a: number; e: number; s: number; tw: number }[] = [];
-  tut = { step: 0, dist: 0, rot: 0, hitsM: 0, pullT: 0, det: 0, px: 0, pz: 0, yaw: 0 };
+  tut = { step: 0, dist: 0, rot: 0, hitsM: 0, pullT: 0, px: 0, pz: 0, yaw: 0 };
   aim: Enemy | null = null;
 
   // projection scratch
@@ -274,7 +272,7 @@ export class Engine {
   advanceTutorial() {
     if (this.cfg.mode !== 'tutorial') return;
     this.tut.step = Math.min(TUT_STEPS.length - 1, this.tut.step + 1);
-    this.tut.hitsM = 0; this.tut.pullT = 0; this.tut.det = 0; this.tut.dist = 0; this.tut.rot = 0;
+    this.tut.hitsM = 0; this.tut.pullT = 0; this.tut.dist = 0; this.tut.rot = 0;
     audio.play('buy');
   }
 
@@ -412,15 +410,10 @@ export class Engine {
     if (p.stance === s) return;
     if (this.lock) { audio.play('deny'); this.pushText(p.x, 3.5, p.z, `LOCKED: ${this.lock === 'S' ? 'SINGULARITY' : 'MULTIPLICITY'}`, '#ff8080', 1); return; }
     if (p.swCd > 0) return;
-    const wasS = p.stance === 'S';
     p.stance = s;
     p.swCd = 0.25 * this.cdMult;
     audio.play('switch');
     this.burst(p.x, 1.4, p.z, 14, s === 'S' ? '#b36bff' : '#ffffff', 10, 0.35);
-    if (wasS && s === 'M') {
-      if (this.t - this.lastPull <= 1.5) this.detonate();
-      else this.repel(8, 14);
-    }
   }
 
   repel(radius: number, force: number) {
@@ -433,36 +426,6 @@ export class Engine {
       }
     }
     this.rings.push({ x: this.p.x, z: this.p.z, r: 1, max: radius, t: 0, dur: 0.35, color: '#ffffff' });
-  }
-
-  detonate() {
-    const hk = this.lv('hawking');
-    const R = 24 + 3 * hk;
-    const dmg = 80 * (1 + 0.25 * hk);
-    this.lastPull = -99;
-    this.stats.det++;
-    this.tut.det++;
-    for (const e of this.enemies) {
-      if (e.dead || e.spawnT > 0) continue;
-      const dx = e.x - this.p.x, dz = e.z - this.p.z;
-      const d = Math.hypot(dx, dz) || 1;
-      if (d > R + e.r) continue;
-      const fall = 1 - (d / (R + e.r)) * 0.45;
-      const pulled = this.t - e.pulledT < 3;
-      const amt = dmg * fall * (pulled ? 2.2 : 1);
-      const kb = (e.kind === 'boss' ? 0.25 : 1) * 46 * fall;
-      e.kx += (dx / d) * kb;
-      e.kz += (dz / d) * kb;
-      this.damageEnemy(e, amt, false);
-      this.pushText(e.x, 3 + e.r, e.z, String(Math.round(amt)), '#ffe27a', 1.6);
-    }
-    for (const pr of this.projs) if (!pr.friendly && Math.hypot(pr.x - this.p.x, pr.z - this.p.z) < R) pr.dead = true;
-    for (let i = 0; i < 3; i++) this.rings.push({ x: this.p.x, z: this.p.z, r: 1, max: R * (0.6 + i * 0.25), t: -i * 0.08, dur: 0.7, color: i === 1 ? '#7fe9ff' : '#ffffff' });
-    this.burst(this.p.x, 1.4, this.p.z, 90, '#ffffff', 36, 0.5);
-    this.burst(this.p.x, 1.4, this.p.z, 60, '#b36bff', 26, 0.45);
-    this.shake = 1; this.detFlash = 1;
-    this.combo = { text: 'HAWKING DETONATION', t: 2 };
-    audio.play('detonate');
   }
 
   tryDash() {
@@ -685,7 +648,6 @@ export class Engine {
     this.texts = this.texts.filter((f) => f.t > 0);
     this.flash = Math.max(0, this.flash - dt * 1.5);
     this.hurtFlash = Math.max(0, this.hurtFlash - dt * 2.5);
-    this.detFlash = Math.max(0, this.detFlash - dt * 2);
   }
 
   findAim(): Enemy | null {
@@ -705,7 +667,7 @@ export class Engine {
     const p = this.p;
     const pullR = 16 + 2.5 * this.lv('horizon');
     const crushR = 6.5;
-    const dps = 34 * (1 + 0.22 * this.lv('crush'));
+    const dps = 68 * (1 + 0.22 * this.lv('crush'));
     let crushing = 0;
     for (const e of this.enemies) {
       if (e.dead || e.spawnT > 0) continue;
@@ -725,7 +687,6 @@ export class Engine {
         if (Math.random() < 0.3) this.burst(e.x, 1.5, e.z, 1, '#b36bff', 6, 0.3);
       }
     }
-    if (this.pullingNow > 0) this.lastPull = this.t;
     p.crushSnd -= dt;
     if (p.crushSnd <= 0) { p.crushSnd = 0.28; audio.play('crush'); }
     if (crushing && Math.random() < 0.08) audio.play('hit');
@@ -738,8 +699,8 @@ export class Engine {
     let ang = this.cam.yaw;
     if (this.aim) ang = Math.atan2(this.aim.x - p.x, this.aim.z - p.z);
     ang += rnd(-0.035, 0.035);
-    const dmg = 9 * (1 + 0.16 * this.lv('nova'));
-    this.projs.push({ x: p.x + Math.sin(ang) * 1.6, z: p.z + Math.cos(ang) * 1.6, vx: Math.sin(ang) * 55, vz: Math.cos(ang) * 55, r: 0.8, dmg, life: 1.3, friendly: true, color: '#aef3ff' });
+    const dmg = 18 * (1 + 0.16 * this.lv('nova'));
+    this.projs.push({ x: p.x + Math.sin(ang) * 1.6, z: p.z + Math.cos(ang) * 1.6, vx: Math.sin(ang) * 66, vz: Math.cos(ang) * 66, r: 0.8, dmg, life: 1.3, friendly: true, color: '#aef3ff' });
     audio.play('shoot');
   }
 
@@ -889,8 +850,7 @@ export class Engine {
       (s === 0 && t.dist >= 30) ||
       (s === 1 && t.rot >= 1.4) ||
       (s === 2 && t.hitsM >= 10) ||
-      (s === 3 && t.pullT >= 2) ||
-      (s === 4 && t.det >= 1);
+      (s === 3 && t.pullT >= 2);
     if (done) { this.advanceTutorial(); this.flash = 0.2; }
     void dt;
   }
@@ -1092,13 +1052,12 @@ export class Engine {
     const m = this.cfg.mode;
     const title = m === 'story' ? `WORLD ${this.worldBase + 1} · ${this.theme.name}` : m === 'endless' ? 'ABYSSAL LOOP' : m === 'tutorial' ? 'TRAINING VOID' : this.theme.name;
     const waveLabel = m === 'story' ? (this.wave <= 7 ? `WAVE ${this.wave}/7` : 'BOSS WAVE') : m === 'endless' ? `WAVE ${this.wave}` : m === 'tutorial' ? '' : 'BOSS FIGHT';
-    const det = this.p.stance === 'S' ? clamp(1 - (this.t - this.lastPull) / 1.5, 0, 1) : 0;
     const ts = TUT_STEPS[this.tut.step];
-    const prog = [Math.min(1, this.tut.dist / 30), Math.min(1, this.tut.rot / 1.4), Math.min(1, this.tut.hitsM / 10), Math.min(1, this.tut.pullT / 2), Math.min(1, this.tut.det)][this.tut.step] ?? 1;
+    const prog = [Math.min(1, this.tut.dist / 30), Math.min(1, this.tut.rot / 1.4), Math.min(1, this.tut.hitsM / 10), Math.min(1, this.tut.pullT / 2), 1][this.tut.step] ?? 1;
     return {
       hp: p.hp, maxHp: p.max, stance: p.stance, lock: this.lock, title, waveLabel,
       enemies: this.enemies.filter((e) => !e.dead && e.kind !== 'dummy').length + this.queue.length + this.bossQueue.length,
-      dust: Math.floor(this.dust), score: Math.round(this.score), detWindow: det, detReady: det > 0 && this.lastPull > 0,
+      dust: Math.floor(this.dust), score: Math.round(this.score),
       ult: this.meter, ultState: !this.cfg.hasSlash ? 'locked' : this.cfg.star >= 4 ? 'disabled' : this.meter >= 100 ? 'ready' : 'charging',
       dash: this.lv('dash') > 0 ? clamp(1 - p.dashCd / ((5 - 0.7 * this.lv('dash')) * this.cdMult), 0, 1) : 0, dashOwned: this.lv('dash') > 0,
       bossName, bossHp, banner: this.banner ? { text: this.banner.text, sub: this.banner.sub, key: this.banner.key } : null,
@@ -1206,7 +1165,6 @@ export class Engine {
 
     // overlays
     if (this.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${this.flash * 0.7})`; ctx.fillRect(0, 0, W, H); }
-    if (this.detFlash > 0) { ctx.fillStyle = `rgba(179,107,255,${this.detFlash * 0.3})`; ctx.fillRect(0, 0, W, H); }
     if (this.hurtFlash > 0 || this.p.hp / this.p.max < 0.3) {
       const a = Math.max(this.hurtFlash * 0.5, this.p.hp / this.p.max < 0.3 ? 0.18 + 0.1 * Math.sin(this.clock * 6) : 0);
       const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.85);
