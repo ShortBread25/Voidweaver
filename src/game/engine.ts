@@ -310,6 +310,14 @@ export class Engine {
   showCinematic(kind: 'world' | 'boss' | 'death', title: string, subtitle: string, lore = '', duration = 3) {
     this.cinematic = { kind, title, subtitle, lore, key: ++this.cinematicKey };
     this.cinematicTimer = duration;
+    // Spawn non-gauntlet bosses behind the intro so their entrance is animated on-screen.
+    if (kind === 'boss' && this.cfg.mode !== 'bossrush' && this.waveState === 'intro' && this.bossQueue.length) {
+      const waiting = this.bossQueue.splice(0);
+      waiting.forEach((entry) => this.spawnBoss(entry));
+      this.waveState = 'fight';
+      this.rollHazard();
+      this.syncMusicLight();
+    }
   }
 
   skipCinematic() {
@@ -658,6 +666,15 @@ export class Engine {
   update(dt: number) {
     // particles and fx always advance
     this.updateFx(dt);
+    if (this.cinematic) {
+      // Cinematics retain the live simulation/render but freeze player control and attacks.
+      this.updateEnemies(dt);
+      this.updateProjs(dt);
+      this.updateZones(dt);
+      this.updateWaves(dt);
+      this.syncMusicLight();
+      return;
+    }
     if (this.ult.active) { this.updateUlt(dt); return; }
     if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 1.8);
 
@@ -995,12 +1012,6 @@ export class Engine {
           const next = this.bossQueue.shift()!;
           this.showCinematic('boss', next.def.name, next.def.title, `PANTHEON ${24 - this.bossQueue.length} / ${this.cfg.rushCount === 12 ? 12 : 24} · THE NEXT CHALLENGER ENTERS`, 1.5);
           this.spawnBoss(next);
-        } else if (finished === 'boss' && this.waveState === 'intro' && this.bossQueue.length) {
-          const waiting = this.bossQueue.splice(0);
-          waiting.forEach((entry) => this.spawnBoss(entry));
-          this.waveState = 'fight';
-          this.rollHazard();
-          this.syncMusicLight();
         }
       }
       return;
