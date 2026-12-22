@@ -470,7 +470,16 @@ export class Engine {
       id: this.nextId++, kind: 'boss', x: q.x, z: q.z, kx: 0, kz: 0, hp, max: hp, r: d.size, speed: d.speed * this.speedM, dmg,
       val: (m === 'tyrant' ? 600 : m === 'finale-grey' ? 800 : m === 'finale-all' ? 80 : m === 'endless' ? 150 + this.wave * 5 : 120 + this.worldBase * 25),
       spawnT: 1.4, atk: 1.5, pulledT: -99, flash: 0, color: d.color, color2: d.color2, shape: d.shape, arms: d.arms, def: d, hx: q.x, hz: q.z, wob: Math.random() * 10, dead: false, name: d.name, introT: 0,
-      boss: { cd: 2 + Math.random(), ai: Math.floor(Math.random() * d.attacks.length), list: d.attacks, cur: null },
+      // Give every encounter two deterministic signature patterns in addition to its authored kit.
+      // This ensures the expanded attack system is actually reachable in every boss rush.
+      boss: (() => {
+        const signaturePool: AttackType[] = ['crossbeam', 'gravitywell', 'icewall', 'rewind', 'meteor', 'stardrain'];
+        const seed = [...d.id + d.name].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) >>> 0, 7);
+        const first = seed % signaturePool.length;
+        const second = (first + 1 + ((seed >>> 3) % (signaturePool.length - 1))) % signaturePool.length;
+        const list = [...new Set([...d.attacks, signaturePool[first], signaturePool[second]])];
+        return { cd: 2 + Math.random(), ai: Math.floor(Math.random() * list.length), list, cur: null };
+      })(),
     };
     this.enemies.push(e);
     this.shake = Math.max(this.shake, 0.4);
@@ -1728,7 +1737,7 @@ export class Engine {
       const { x, y, s, d } = this.pb; const cp = { x, y, s };
       items.push({ d, fn: () => {
         const spawnA = e.spawnT > 0 ? 0.25 + 0.4 * Math.abs(Math.sin(t * 20)) : 1;
-        if (e.kind === 'boss') drawBossCreature(ctx, cp.x, cp.y, e.r * cp.s * 1.08, e.color, e.color2, e.def?.name || e.name || 'Unknown Boss', e.arms, t + e.wob, spawnA, e.flash > 0 ? 1 : 0, clamp((e.introT || 0) / 2.8, 0, 1));
+        if (e.kind === 'boss') drawBossCreature(ctx, cp.x, cp.y, e.r * cp.s * 2.8, e.color, e.color2, e.def?.name || e.name || 'Unknown Boss', e.arms, t + e.wob, spawnA, e.flash > 0 ? 1 : 0, clamp((e.introT || 0) / 2.8, 0, 1));
         else drawCreature(ctx, cp.x, cp.y, e.r * cp.s, e.color, e.color2, e.shape, e.arms, t + e.wob, spawnA, e.flash > 0 ? 1 : 0);
         if (e.kind === 'dummy') {
           ctx.fillStyle = '#7fe9ff'; ctx.font = `${Math.max(10, 0.6 * cp.s)}px monospace`; ctx.textAlign = 'center';
@@ -1751,7 +1760,7 @@ export class Engine {
       items.push({ d, fn: () => {
         const k = clamp(collapse.t / collapse.dur, 0, 1);
         const swell = 1 + Math.sin(k * Math.PI) * 0.22;
-        drawBossCreature(ctx, cp.x, cp.y, collapse.def.size * cp.s * (1 - k * 0.68) * swell, collapse.def.color, collapse.def.color2, collapse.def.name, collapse.def.arms, t + k * 8, 1 - k, 1 - k, 1);
+        drawBossCreature(ctx, cp.x, cp.y, collapse.def.size * cp.s * 2.8 * (1 - k * 0.68) * swell, collapse.def.color, collapse.def.color2, collapse.def.name, collapse.def.arms, t + k * 8, 1 - k, 1 - k, 1);
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
         const ringR = collapse.def.size * cp.s * (0.55 + k * 2.8);
         ctx.strokeStyle = hexA(collapse.def.color, (1-k)*0.8); ctx.lineWidth = Math.max(1, cp.s * (0.12-k*0.06));
