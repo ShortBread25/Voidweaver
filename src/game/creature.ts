@@ -185,6 +185,34 @@ export function drawCreature(
     });
     ctx.shadowBlur = 0;
   }
+  // Signature entrance flourish: a readable, name-matched attack tell that fades into combat.
+  if (entrance < 1) {
+    const k = Math.max(0, 1 - entrance), pulse = 0.35 + 0.65 * Math.sin((1-k) * Math.PI);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = k * 0.9;
+    ctx.strokeStyle = color; ctx.lineWidth = Math.max(1.5, r * 0.055);
+    if (n.includes('leviathan') || n.includes('wyrm') || n.includes('seraph') || n.includes('beacon')) {
+      for (let i=-1;i<=1;i++) { ctx.beginPath(); ctx.moveTo(x+i*r*.18,y-r*.35); ctx.lineTo(x+i*r*.42,y-r*(2.2+entrance*.8)); ctx.stroke(); }
+      ring(r*(1.2+entrance*1.5),r*.22,-.25+entrance*.5,'#b9ffff',r*.04);
+    } else if (n.includes('goliath') || n.includes('rockjaw') || n.includes('regent') || n.includes('colossus')) {
+      ring(r*(1.1+entrance*2.1),r*(.34+entrance*.2),0,color,r*.08);
+      for(let i=0;i<6;i++){const a=i*TAU/6; ctx.beginPath();ctx.moveTo(x+Math.cos(a)*r*.8,y+Math.sin(a)*r*.8);ctx.lineTo(x+Math.cos(a)*r*(1.4+entrance*1.6),y+Math.sin(a)*r*(1.4+entrance*1.6));ctx.stroke();}
+    } else if (n.includes('eye') || n.includes('releaser') || n.includes('parallax') || n.includes('ophelia')) {
+      ring(r*(1.35+entrance*1.6),r*(.45+entrance*.3),t*.8,color,r*.07);
+      ring(r*(.8+entrance*1.1),r*(.22+entrance*.15),-t*.9,'#ffffff',r*.035);
+    } else if (n.includes('chrono') || n.includes('yesterday') || n.includes('helix')) {
+      for(let i=0;i<4;i++) ring(r*(1.25+entrance*(.5+i*.25)),r*.16,t*(i%2?-.8:.8)+i*.7,i%2?'#fff':color,r*.04);
+    } else if (n.includes('thorn') || n.includes('briar') || n.includes('matriarch') || n.includes('malgorath')) {
+      for(let i=0;i<8;i++){const a=i*TAU/8+t*.15; ctx.beginPath();ctx.moveTo(x+Math.cos(a)*r*.7,y+Math.sin(a)*r*.7);ctx.quadraticCurveTo(x+Math.cos(a+1)*r*1.6,y+Math.sin(a+1)*r*1.6,x+Math.cos(a)*r*(1.5+entrance),y+Math.sin(a)*r*(1.5+entrance));ctx.stroke();}
+    } else if (n.includes('prism') || n.includes('ray') || n.includes('crown')) {
+      for(let i=0;i<7;i++){const a=i*TAU/7+t*.1; ctx.beginPath();ctx.moveTo(x+Math.cos(a)*r*.8,y+Math.sin(a)*r*.8);ctx.lineTo(x+Math.cos(a)*r*(1.5+entrance*2),y+Math.sin(a)*r*(1.5+entrance*2));ctx.stroke();}
+    } else {
+      // Rift-opening entrance for mirror, tide, hunger and origin entities.
+      ring(r*(1.2+entrance*2),r*(.55+entrance*.35),t*.45,color,r*.08);
+      ctx.beginPath();ctx.moveTo(x-r*(1.5+entrance),y-r*.2);ctx.lineTo(x,y-r*(2+entrance));ctx.lineTo(x+r*(1.5+entrance),y-r*.2);ctx.stroke();
+    }
+    ctx.fillStyle = hexA(color, k * pulse * 0.35); ctx.beginPath(); ctx.arc(x,y,r*(1.2+entrance*1.5),0,TAU); ctx.fill();
+    ctx.restore();
+  }
   ctx.restore();
 }
 
@@ -197,7 +225,7 @@ export function drawCreature(
 export function drawBossCreature(
   ctx: CanvasRenderingContext2D, x: number, y: number, r: number,
   color: string, color2: string, name: string, arms: number, t: number,
-  alpha = 1, flash = 0,
+  alpha = 1, flash = 0, entrance = 1,
 ) {
   if (r < 1) return;
   const n = name.toLowerCase();
