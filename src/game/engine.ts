@@ -24,6 +24,7 @@ export interface HudState {
   ult: number; ultState: 'locked' | 'disabled' | 'charging' | 'ready';
   dash: number; dashOwned: boolean;
   tether: boolean; style: string; styleProgress: number; styleBonus: number;
+  cinematic: null | { kind: 'world' | 'boss' | 'death'; title: string; subtitle: string; lore: string; key: number; progress: number };
   bossName: string | null; bossHp: number;
   banner: { text: string; sub: string; key: number } | null;
   hazard: string | null; kills: number; combo: string | null;
@@ -133,6 +134,9 @@ export class Engine {
   bossQueue: { def: BossDef; hpMul: number; x: number; z: number; story: number }[] = [];
   banner: { text: string; sub: string; key: number; t: number } | null = null;
   bannerKey = 0;
+  cinematic: null | { kind: 'world' | 'boss' | 'death'; title: string; subtitle: string; lore: string; key: number } = null;
+  cinematicTimer = 0;
+  cinematicKey = 0;
   hazard: Hazard = null;
   combo: { text: string; t: number } | null = null;
 
@@ -268,6 +272,7 @@ export class Engine {
     this.keys.add(e.code);
     audio.resumeMusic();
     if (e.code === 'Escape' || e.code === 'KeyP') { if (this.state === 'playing') this.setPaused(!this.paused); return; }
+    if (this.cinematic && (e.code === 'KeyK' || e.code === 'Enter' || e.code === 'Space')) { this.skipCinematic(); return; }
     if (this.paused || this.state !== 'playing' || this.ult.active) return;
     if (e.code === 'Space') this.toggleStance();
     else if (e.code === 'Digit1') this.setStance('S');
@@ -294,6 +299,18 @@ export class Engine {
   dmgScale() { return (1 + this.diffW() * 0.09) * this.dmgM; }
 
   // ------------------------------------------------------------ waves
+  showCinematic(kind: 'world' | 'boss' | 'death', title: string, subtitle: string, lore = '', duration = 3) {
+    this.cinematic = { kind, title, subtitle, lore, key: ++this.cinematicKey };
+    this.cinematicTimer = duration;
+  }
+
+  skipCinematic() {
+    if (!this.cinematic) return;
+    this.cinematic = null;
+    this.cinematicTimer = 0;
+    audio.play('snap');
+  }
+
   startWave(n: number) {
     this.wave = n;
     this.waveState = 'intro';
@@ -341,6 +358,28 @@ export class Engine {
         const a = (i / 12) * TAU;
         this.bossQueue.push({ def: { ...wd.boss, attacks: wd.boss.attacks.filter((x) => x !== 'summon') as AttackType[] }, hpMul: 0.4, x: Math.sin(a) * 30, z: Math.cos(a) * 30, story: i });
       });
+    }
+    if (m === 'story' && n === 1) {
+      const reflections = [
+        'A familiar pulse stirs beneath the newborn stars.',
+        'The wreckage hums with a voice I almost remember.',
+        'That signal... it bends the light toward home.',
+        'Every prism carries the shape of a missing half.',
+        'The embers remember a warmth that was once mine.',
+        'A distant eye looks back through the folded dark.',
+        'Cold cannot quiet the echo of my other self.',
+        'The tide pulls toward a heartbeat beyond time.',
+        'Even the thorns grow around a space left empty.',
+        'I have crossed this moment before. The signal remains.',
+        'My reflection is not my twin. I will find the true one.',
+        'At the edge, the signal becomes a name I cannot yet speak.',
+      ];
+      this.waveTimer = 3.2;
+      this.showCinematic('world', 'WORLD ' + (w + 1) + ' · ' + this.theme.name, 'A REALITY ON THE VERGE OF COLLAPSE', reflections[w] || 'The signal draws nearer.');
+    } else if ((m === 'story' && n === 8) || m === 'tyrant' || m === 'finale-grey' || m === 'finale-all') {
+      this.waveTimer = 3.2;
+      const bossName = this.bossQueue[0]?.def.name || 'THE TWELVE';
+      this.showCinematic('boss', bossName, this.bossQueue[0]?.def.title || 'THE MULTIVERSE CONVERGES', 'The air fractures. Something ancient has noticed you.');
     }
     this.banner = { text, sub, key: ++this.bannerKey, t: 2.4 };
     audio.play(this.bossQueue.length ? 'boss' : 'wave');
@@ -556,8 +595,8 @@ export class Engine {
     if (e.dead) return;
     e.dead = true;
     this.stats.kills++;
-    if (this.styleTimer > 0) this.addStyle(boss ? 110 : 12, boss ? 'BOSS FINISH' : 'CHAIN KILL');
     const boss = e.kind === 'boss';
+    if (this.styleTimer > 0) this.addStyle(boss ? 110 : 12, boss ? 'BOSS FINISH' : 'CHAIN KILL');
     if (boss) this.stats.bosses++;
     const siphon = 1 + 0.1 * this.lv('siphon');
     const styleReward = this.styleRank === 'VOID-GOD' ? 1.5 : this.styleRank === 'S' ? 1.3 : this.styleRank === 'A' ? 1.2 : 1;
@@ -572,7 +611,7 @@ export class Engine {
     this.rings.push({ x: e.x, z: e.z, r: 1, max: e.r * 2.5, t: 0, dur: 0.4, color: e.color });
     audio.play('kill');
     if (infinite) this.pushText(e.x, 3 + e.r, e.z, '∞', '#ffffff', 3);
-    if (boss) { this.shake = Math.max(this.shake, 0.9); this.flash = 0.6; this.combo = { text: `${e.name} DEFEATED`, t: 2.5 }; }
+    if (boss) { this.shake = Math.max(this.shake, 0.9); this.flash = 0.6; this.combo = { text: `${e.name} DEFEATED`, t: 2.5 }; this.showCinematic('death', e.name || 'BOSS DEFEATED', 'THE FORM UNRAVELS INTO STARDUST', 'The signal survives the collapse. It is closer now.', 1.8); audio.play('snap'); }
     const mend = this.lv('mend');
     if (mend > 0) this.p.hp = Math.min(this.p.max, this.p.hp + 1.2 * mend);
     if (!this.ult.active) this.meter = Math.min(100, this.meter + (boss ? 25 : 2));
@@ -892,6 +931,7 @@ export class Engine {
   }
 
   updateWaves(dt: number) {
+    if (this.cinematic) { this.cinematicTimer -= dt; if (this.cinematicTimer <= 0) this.cinematic = null; return; }
     if (this.waveState === 'intro') {
       this.waveTimer -= dt;
       if (this.waveTimer <= 0) {
@@ -1150,7 +1190,7 @@ export class Engine {
       dash: this.lv('dash') > 0 ? clamp(1 - p.dashCd / ((5 - 0.7 * this.lv('dash')) * this.cdMult), 0, 1) : 0, dashOwned: this.lv('dash') > 0,
       bossName, bossHp, banner: this.banner ? { text: this.banner.text, sub: this.banner.sub, key: this.banner.key } : null,
       hazard: this.hazard ? this.hazard.type : null, kills: this.stats.kills, combo: this.combo ? this.combo.text : null,
-      tether: this.tether.active, style: this.styleRank, styleProgress: this.stylePoints / 1000, styleBonus: this.styleRank === 'VOID-GOD' ? 50 : this.styleRank === 'S' ? 30 : this.styleRank === 'A' ? 20 : 0,
+      tether: this.tether.active, style: this.styleRank, cinematic: this.cinematic ? { ...this.cinematic, progress: Math.max(0, Math.min(1, this.cinematicTimer / (this.cinematic.kind === 'death' ? 1.8 : 3.2))) } : null, styleProgress: this.stylePoints / 1000, styleBonus: this.styleRank === 'VOID-GOD' ? 50 : this.styleRank === 'S' ? 30 : this.styleRank === 'A' ? 20 : 0,
       tutorial: m === 'tutorial' ? { step: this.tut.step, total: TUT_STEPS.length, title: ts.title, text: ts.text, kind: ts.kind, progress: prog } : null,
       paused: this.paused, state: this.state, ultActive: this.ult.active,
     };
