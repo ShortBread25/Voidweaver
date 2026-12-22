@@ -170,7 +170,9 @@ export class Engine {
     // theme + base difficulty
     const w = clamp(cfg.world, 0, 11);
     this.worldBase = cfg.mode === 'story' ? w : cfg.mode === 'tyrant' ? 8 : cfg.mode.startsWith('finale') ? 11 : cfg.mode === 'endless' ? 0 : 0;
-    if (cfg.mode === 'tyrant') {
+    if (cfg.mode === 'bossrush') {
+      this.theme = { name: 'Pantheon of the Singularity', sky: ['#03000b', '#28103f'], accent: '#c5a0ff', planet: '#120b2c' };
+    } else if (cfg.mode === 'tyrant') {
       const d = TYRANTS[cfg.tyrant % 9];
       this.theme = { name: `${d.name}, ${d.title}`, sky: ['#030007', d.color2], accent: d.color, planet: d.color2 };
     } else if (cfg.mode === 'finale-grey') {
@@ -947,7 +949,10 @@ export class Engine {
       if (this.cinematicTimer <= 0) {
         const finished = this.cinematic.kind;
         this.cinematic = null;
-        if (this.cfg.mode === 'bossrush' && finished === 'death' && this.bossQueue.length) {
+        if (this.cfg.mode === 'bossrush' && finished === 'boss' && this.waveState === 'intro' && !this.enemies.some((e) => !e.dead)) {
+          const first = this.bossQueue.shift();
+          if (first) { this.showCinematic('boss', first.def.name, first.def.title, 'THE FIRST CHALLENGER ENTERS THE ARENA.', 1.5); this.spawnBoss(first); }
+        } else if (this.cfg.mode === 'bossrush' && finished === 'death' && this.bossQueue.length) {
           const next = this.bossQueue.shift()!;
           this.showCinematic('boss', next.def.name, next.def.title, `PANTHEON ${24 - this.bossQueue.length} / ${this.cfg.rushCount === 12 ? 12 : 24} · THE NEXT CHALLENGER ENTERS`, 1.5);
           this.spawnBoss(next);
