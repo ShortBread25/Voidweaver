@@ -355,6 +355,66 @@ export function drawBossCreature(
     for(let i=0;i<Math.min(arms,12);i++) limb(i*TAU/Math.min(arms,12)+t*.08,1.7,.55,color,r*.05);
     eyes(3);
   }
+  // Individual silhouette accents: every registered encounter gets a second,
+  // unmistakable anatomical read beyond its broad creature family.
+  if (n.includes('protostar maw')) {
+    for (let i=0;i<12;i++) { const a=i*TAU/12+t*.08; const px=x+Math.cos(a)*r*.72, py=y+Math.sin(a)*r*.52; poly([[px,py],[px+Math.cos(a)*r*.42,py+Math.sin(a)*r*.42],[px+Math.cos(a+.16)*r*.1,py+Math.sin(a+.16)*r*.1]],'#fff0fb',color,r*.025); }
+    ring(r*1.48,r*.28,-.2,'#ffb7e9',r*.04);
+  } else if (n.includes('rockjaw')) {
+    for (const side of [-1,1]) { poly([[x+side*r*.45,y-r*.55],[x+side*r*1.15,y-r*1.35],[x+side*r*1.38,y-r*.25],[x+side*r*.7,y+r*.15]],'#8999b2','#e3edff',r*.06); }
+    poly([[x-r*.5,y+r*.35],[x,y+r*.82],[x+r*.5,y+r*.35],[x,y+r*.18]],'#080b12','#dce8ff',r*.04);
+  } else if (n.includes('prism warden')) {
+    for(let i=0;i<7;i++){const a=-Math.PI*.85+i*Math.PI*.7/6, px=x+Math.cos(a)*r*1.25, py=y+Math.sin(a)*r*1.05; poly([[px,py-r*.42],[px+r*.22,py],[px,py+r*.42],[px-r*.22,py]],i%2?'#ffdc72':'#8ffaff','#fff',r*.025);}
+    ring(r*1.8,r*.22,t*.3,'#fff1a8',r*.045);
+  } else if (n.includes('ember regent') || n.includes('kraxis prime') || n.includes('catacomb sunwyrm')) {
+    for(let i=0;i<9;i++){const a=-Math.PI*.95+i*Math.PI*1.9/8, px=x+Math.cos(a)*r*.85, py=y+Math.sin(a)*r*.7; poly([[px,py],[px+Math.cos(a)*r*(.8+.2*Math.sin(t*4+i)),py+Math.sin(a)*r*1.2],[px+Math.cos(a+.18)*r*.18,py+Math.sin(a+.18)*r*.18]],'#ff8b3d','#ffd27d',r*.035);}
+    ring(r*1.65,r*.38,t*.22,'#ffb04a',r*.045);
+  } else if (n.includes('lensing eye') || n.includes('parallax sovereign')) {
+    for(let i=0;i<4;i++){const a=t*(i%2?-.22:.18)+i*Math.PI/4; ring(r*(1.45+i*.18),r*(.16+i*.035),a,i%2?'#d9ecff':'#75aaff',r*.035);}
+    for(let i=0;i<5;i++){const a=i*TAU/5+t*.1; limb(a,r*1.35,.2,'#b9d9ff',r*.035);}
+  } else if (n.includes('frostfang') || n.includes('permafrost')) {
+    for(let i=0;i<9;i++){const q=i/8, px=x-r*(1.2+q*1.8), py=y+Math.sin(t*1.4+i*.5)*r*.38+q*r*.18; poly([[px,py-r*.2],[px-r*(.35+q*.18),py-r*.05],[px,py+r*.2]],'#c9f8ff','#74dfff',r*.025);}
+    ring(r*1.25,r*.7,-.55,'#e8ffff',r*.035);
+  } else if (n.includes('tidal neutron') || n.includes('thalassarch') || n.includes('umbra vast')) {
+    for(const side of [-1,1]){ctx.save();ctx.translate(x,y);ctx.scale(side,1);ctx.fillStyle='#174c88';ctx.strokeStyle=color;ctx.lineWidth=r*.045;ctx.beginPath();ctx.moveTo(r*.35,-r*.25);ctx.quadraticCurveTo(r*1.65,-r*1.5,r*2.15,-r*.12);ctx.quadraticCurveTo(r*1.45,r*.15,r*1.2,r*.9);ctx.quadraticCurveTo(r*.75,r*.55,r*.35,r*.25);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();}
+    ring(r*1.5,r*.23,t*.4,'#a8dfff',r*.04);
+  } else if (n.includes('thorn empress') || n.includes('briar matriarch') || n.includes('malgorath')) {
+    for(let i=0;i<6;i++){const a=i*TAU/6+t*.08, sx=x+Math.cos(a)*r*.55, sy=y+Math.sin(a)*r*.45; ctx.strokeStyle='#a8ff70';ctx.lineWidth=r*.07;ctx.beginPath();ctx.moveTo(sx,sy);ctx.bezierCurveTo(sx+Math.cos(a+.7)*r,sy+Math.sin(a+.7)*r,sx+Math.cos(a-.5)*r*1.7,sy+Math.sin(a-.5)*r*1.7,sx+Math.cos(a)*r*2.1,sy+Math.sin(a)*r*2.1);ctx.stroke(); for(let j=0;j<3;j++){const q=.4+j*.28, px=sx+Math.cos(a)*r*q*2, py=sy+Math.sin(a)*r*q*2; poly([[px,py],[px+Math.cos(a+1)*r*.22,py+Math.sin(a+1)*r*.22],[px+Math.cos(a-1)*r*.22,py+Math.sin(a-1)*r*.22]],'#caff91','#6bca48',r*.02);}}
+  } else if (n.includes('chrono reaper') || n.includes('yesterday engine') || n.includes('helix omega')) {
+    for(let i=0;i<3;i++){const a=t*(i%2?-.35:.28)+i*TAU/3; ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.strokeStyle=i===1?'#fff0a8':'#ffc46b';ctx.lineWidth=r*.075;ctx.beginPath();ctx.arc(0,0,r*(1.15+i*.28),-.7,.7);ctx.stroke();ctx.restore();}
+    for(let i=0;i<4;i++){const a=i*Math.PI/2+t*.2; const px=x+Math.cos(a)*r*1.55,py=y+Math.sin(a)*r*1.05; poly([[px,py-r*.3],[px+r*.14,py],[px,py+r*.3],[px-r*.14,py]],'#fff0b5','#ffc46b',r*.025);}
+  } else if (n.includes('anti-spider') || n.includes('mirror-weaver')) {
+    for(let i=0;i<8;i++){const a=i*TAU/8-t*.08, px=x+Math.cos(a)*r*1.9,py=y+Math.sin(a)*r*1.25; poly([[x+Math.cos(a)*r*.7,y+Math.sin(a)*r*.5],[px,py],[x+Math.cos(a+.18)*r*.75,y+Math.sin(a+.18)*r*.55]],'#f5eaff','#ff4f86',r*.035);}
+    ring(r*1.9,r*.78,-t*.16,'#ff4f86',r*.04);
+  } else if (n.includes('star-eater') || n.includes('constellation butcher') || n.includes('nihil')) {
+    for(let i=0;i<16;i++){const a=i*TAU/16+t*.06, rr=r*(1.35+(i%3)*.16), px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr*.72; poly([[px,py],[px+Math.cos(a)*r*.42,py+Math.sin(a)*r*.42],[px+Math.cos(a+.12)*r*.12,py+Math.sin(a+.12)*r*.12]],'#f8f4ff',color,r*.025);}
+    ring(r*2.05,r*.5,t*.12,'#ffffff',r*.035);
+  } else if (n.includes('ophelia nox')) {
+    for(let i=0;i<5;i++){const a=i*TAU/5+t*.16; const px=x+Math.cos(a)*r*1.4,py=y+Math.sin(a)*r*.9; orb(px,py,r*.19,'#e7d7ff','#281342');}
+    ring(r*1.7,r*.22,-.6,'#e3c9ff',r*.05);
+  } else if (n.includes('sythe-ixion')) {
+    for(let i=0;i<8;i++){const a=i*TAU/8+t*.2, px=x+Math.cos(a)*r*1.5,py=y+Math.sin(a)*r*.95; ctx.strokeStyle='#ff9be7';ctx.lineWidth=r*.025;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(px+Math.sin(t+i)*r*.4,py-r*.4,px,py);ctx.stroke(); orb(px,py,r*.09,'#fff0fa','#3a0030');}
+    ring(r*1.7,r*.6,t*.25,'#ff8de3',r*.035);
+  } else if (n.includes('pale regent')) {
+    for(let i=0;i<9;i++){const a=-Math.PI*.95+i*Math.PI*1.9/8, px=x+Math.cos(a)*r*.95,py=y+Math.sin(a)*r*.8; poly([[px,py],[px+Math.cos(a)*r*.9,py+Math.sin(a)*r*1.1],[px+Math.cos(a+.14)*r*.15,py+Math.sin(a+.14)*r*.15]],'#e9e5d7','#fff8e7',r*.035);}
+    poly([[x-r*.38,y-r*.1],[x,y+r*.42],[x+r*.38,y-r*.1],[x,y-r*.52]],'#f4efe2','#fff',r*.04);
+  } else if (n.includes('crimson mirror') || n.includes('anti-spider')) {
+    ring(r*1.65,r*.95,t*.4,'#ff789d',r*.04);
+    for(let i=0;i<4;i++){const a=i*Math.PI/2+t*.12; limb(a,r*2.1,.8,'#ff9bb4',r*.04);}
+  } else if (n.includes('releaser')) {
+    for(let i=0;i<6;i++){const a=i*TAU/6+t*.12; const px=x+Math.cos(a)*r*1.55,py=y+Math.sin(a)*r*1.05; poly([[x+Math.cos(a)*r*.5,y+Math.sin(a)*r*.4],[px,py],[x+Math.cos(a+.12)*r*.58,y+Math.sin(a+.12)*r*.45]],'#e8f6ff','#80c9ff',r*.04);}
+    ring(r*2.0,r*.28,t*.3,'#e8f6ff',r*.045);
+  } else if (n.includes('everfrost')) {
+    for(let i=0;i<8;i++){const a=i*TAU/8+t*.05; limb(a,r*(1.75+(i%2)*.25),.35,'#b9f5ff',r*.055); const px=x+Math.cos(a)*r*2,py=y+Math.sin(a)*r*1.35; poly([[px,py-r*.2],[px+r*.12,py],[px,py+r*.2],[px-r*.12,py]],'#e7ffff','#8deaff',r*.02);}
+    ring(r*1.75,r*.48,-.35,'#b9f5ff',r*.04);
+  } else if (n.includes('singularity arachnid') || n.includes('entity 001')) {
+    for(let i=0;i<12;i++){const a=i*TAU/12+t*.035, rr=r*(1.55+(i%3)*.18), px=x+Math.cos(a)*rr,py=y+Math.sin(a)*rr*.75; ctx.strokeStyle=i%2?'#25e6dc':'#9b6dff';ctx.lineWidth=r*.035;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(px,py);ctx.stroke(); orb(px,py,r*.075,i%2?'#25e6dc':'#9b6dff','#05030a');}
+    ring(r*2.3,r*.82,-t*.12,'#25e6dc',r*.035);
+  } else if (n.includes('last horizon')) {
+    for(let i=0;i<4;i++){const a=i*Math.PI/2+t*.1; const px=x+Math.cos(a)*r*1.4,py=y+Math.sin(a)*r*.9; poly([[px,py-r*.45],[px+r*.3,py],[px,py+r*.45],[px-r*.3,py]],'#d8c2ff','#fff',r*.035);}
+    ring(r*2.1,r*.22,t*.18,'#d8c2ff',r*.05);
+  }
+
   // Signature entrance flourish: a readable, name-matched attack tell that fades into combat.
   if (entrance < 1) {
     const k = Math.max(0, 1 - entrance), pulse = 0.35 + 0.65 * Math.sin((1-k) * Math.PI);
