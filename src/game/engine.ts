@@ -409,7 +409,7 @@ export class Engine {
       this.showCinematic('boss', bossName, this.bossQueue[0]?.def.title || 'THE MULTIVERSE CONVERGES', 'The air fractures. Something ancient has noticed you.');
     }
     this.banner = { text, sub, key: ++this.bannerKey, t: 2.4 };
-    audio.play(this.bossQueue.length ? 'boss' : 'wave');
+    audio.play((this.bossQueue.length || this.enemies.some((e) => e.kind === 'boss' && !e.dead)) ? 'boss' : 'wave');
   }
 
   fillQueue(count: number, n: number, w: number) {
