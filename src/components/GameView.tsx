@@ -37,10 +37,10 @@ export default function GameView({
       {h?.cinematic && (
         <div key={h.cinematic.key} className="absolute inset-0 z-40 flex items-center justify-center bg-black/75 px-6 text-center backdrop-blur-[3px]">
           <div className="cinematic-enter max-w-3xl">
-            <div className="mb-4 font-display text-[10px] tracking-[0.55em] text-cyan-200/80">
+            <div className="mb-4 font-display text-[10px] [font-variant:small-caps] tracking-[0.55em] text-cyan-200/80">
               {h.cinematic.kind === 'world' ? 'REALITY TRANSIT' : h.cinematic.kind === 'boss' && h.cinematic.subtitle === 'ALL BOSSES · ONE GAUNTLET' ? 'PANTHEON STORM-IN' : h.cinematic.kind === 'boss' ? 'THREAT DETECTED' : 'ENTITY COLLAPSE'}
             </div>
-            <div className="font-display text-3xl font-black uppercase tracking-[0.12em] text-white drop-shadow-[0_0_28px_rgba(127,233,255,0.65)] md:text-6xl">{h.cinematic.title}</div>
+            <div className="font-display text-3xl font-black [font-variant:small-caps] tracking-[0.12em] text-white drop-shadow-[0_0_28px_rgba(127,233,255,0.65)] md:text-6xl">{h.cinematic.title}</div>
             <div className="mt-3 font-display text-xs tracking-[0.28em] text-fuchsia-200 md:text-sm">{h.cinematic.subtitle}</div>
             <div className="mx-auto mt-7 h-px w-40 bg-gradient-to-r from-transparent via-cyan-200 to-transparent" />
             {h.cinematic.subtitle === 'ALL BOSSES · ONE GAUNTLET' ? (
