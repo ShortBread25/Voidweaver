@@ -19,6 +19,8 @@ class AudioSys {
   nextTime = 0;
   timer: number | null = null;
   lastPickup = 0;
+  styleTier = 0;
+  setStyleTier(tier: number) { this.styleTier = Math.max(0, Math.min(6, tier)); }
 
   constructor() {
     const s = loadSettings();
@@ -176,7 +178,7 @@ class AudioSys {
   schedule() {
     const c = this.ctx;
     if (!c || this.mood === 'off') return;
-    const bpm = this.mood === 'menu' ? 72 : this.mood === 'shop' ? 92 : this.mood === 'battle' ? 124 : 148;
+    const bpm = (this.mood === 'menu' ? 72 : this.mood === 'shop' ? 92 : this.mood === 'battle' ? 124 : 148) + (this.mood === 'boss' ? this.styleTier * 2 : this.styleTier * 3);
     const stepDur = 60 / bpm / 4;
     while (this.nextTime < c.currentTime + 0.15) {
       this.playStep(this.step, this.nextTime, stepDur);
@@ -212,6 +214,8 @@ class AudioSys {
       if (boss && (s === 4 || s === 12)) this.noise(t, 0.12, 0.2, 'bandpass', 1800, m);
       if (!boss && (s === 4 || s === 12)) this.noise(t, 0.08, 0.1, 'bandpass', 2400, m);
       if (s % 2 === 1) this.noise(t, 0.03, boss ? 0.07 : 0.05, 'highpass', 7000, m);
+      if (this.styleTier >= 3 && s % 4 === 2) this.noise(t, 0.045, 0.035 + this.styleTier * 0.006, 'highpass', 9000, m);
+      if (this.styleTier >= 5 && s % 2 === 0) this.tone(f(chordRoot + [7, 10, 12, 15][(s / 2 + bar) % 4], 2), t, sd * 1.2, 'triangle', 0.025 + this.styleTier * 0.004, m);
       // bass
       if (boss ? true : s % 2 === 0) {
         const o = boss && s % 4 === 2 ? 1 : 0;
