@@ -4,7 +4,7 @@ import {
   AttackType, BossDef, GREY_SPIDER, SKINS, STAR_INFO, Shape, Stance, TYRANTS, WORLDS,
 } from './data';
 
-export type Mode = 'story' | 'endless' | 'tyrant' | 'finale-grey' | 'finale-all' | 'tutorial';
+export type Mode = 'story' | 'endless' | 'tyrant' | 'finale-grey' | 'finale-all' | 'bossrush' | 'tutorial';
 
 export interface GameConfig {
   mode: Mode;
@@ -16,6 +16,7 @@ export interface GameConfig {
   skin: string;
   crown: boolean;
   hasSlash: boolean;
+  rushCount?: 12 | 24;
 }
 
 export interface HudState {
@@ -351,6 +352,14 @@ export class Engine {
       this.lastWave = 1;
       text = 'THE GREY HOLE SPIDER'; sub = GREY_SPIDER.title;
       this.bossQueue.push({ def: GREY_SPIDER, hpMul: 1, x: 0, z: 24, story: -1 });
+    } else if (m === 'bossrush') {
+      this.lastWave = 1;
+      const roster = [...WORLDS.map((wd, i) => ({ def: wd.boss, story: i })), ...CHAPTER_TWO_WORLDS.map((wd, i) => ({ def: wd.boss, story: i + 12 }))].slice(0, this.cfg.rushCount === 12 ? 12 : 24);
+      roster.forEach((entry, i) => this.bossQueue.push({ def: entry.def, hpMul: 0.78, x: 0, z: 24, story: entry.story }));
+      text = 'PANTHEON OF THE SINGULARITY';
+      sub = `${roster.length}-BOSS GAUNTLET · NO WAVES · NO RESPITE`;
+      this.waveTimer = 0;
+      this.showCinematic('boss', 'THE PANTHEON AWAKENS', 'ALL BOSSES · ONE GAUNTLET', roster.map((q, i) => `${String(i + 1).padStart(2, '0')}  ${q.def.name}`).join('  ·  '), 3.2);
     } else if (m === 'finale-all') {
       this.lastWave = 1;
       text = 'ALL TWELVE'; sub = 'Every boss. One arena. No mercy.';
@@ -431,7 +440,8 @@ export class Engine {
     const d = q.def;
     let base: number;
     const m = this.cfg.mode;
-    if (m === 'tyrant') base = 1500;
+    if (m === 'bossrush') base = 780 + q.story * 18;
+    else if (m === 'tyrant') base = 1500;
     else if (m === 'finale-grey') base = 1500;
     else if (m === 'finale-all') base = 500 + q.story * 220;
     else if (m === 'endless') base = 600 + this.wave * 40;
@@ -931,14 +941,31 @@ export class Engine {
   }
 
   updateWaves(dt: number) {
-    if (this.cinematic) { this.cinematicTimer -= dt; if (this.cinematicTimer <= 0) this.cinematic = null; return; }
+    if (this.cinematic) {
+      this.cinematicTimer -= dt;
+      if (this.cinematicTimer <= 0) {
+        const finished = this.cinematic.kind;
+        this.cinematic = null;
+        if (this.cfg.mode === 'bossrush' && finished === 'death' && this.bossQueue.length) {
+          const next = this.bossQueue.shift()!;
+          this.showCinematic('boss', next.def.name, next.def.title, `PANTHEON ${24 - this.bossQueue.length} / ${this.cfg.rushCount === 12 ? 12 : 24} · THE NEXT CHALLENGER ENTERS`, 1.5);
+          this.spawnBoss(next);
+        }
+      }
+      return;
+    }
     if (this.waveState === 'intro') {
       this.waveTimer -= dt;
       if (this.waveTimer <= 0) {
         this.waveState = 'fight';
         this.spawnT = 0;
-        this.bossQueue.forEach((q) => this.spawnBoss(q));
-        this.bossQueue = [];
+        if (this.cfg.mode === 'bossrush') {
+          const first = this.bossQueue.shift();
+          if (first) this.spawnBoss(first);
+        } else {
+          this.bossQueue.forEach((q) => this.spawnBoss(q));
+          this.bossQueue = [];
+        }
         this.rollHazard();
         this.syncMusicLight();
       }
@@ -952,7 +979,7 @@ export class Engine {
         this.enemies.push(this.makeEnemy(q.kind, sp.x, sp.z));
       }
       if (this.hazard) { this.hazard.reroll -= 0; if (this.hazard.reroll <= 0 && this.cfg.mode !== 'story') this.rollHazard(); }
-      if (!this.queue.length && alive === 0) {
+      if (!this.queue.length && alive === 0 && (this.cfg.mode !== 'bossrush' || this.bossQueue.length === 0)) {
         this.hazard = null;
         if (this.wave >= this.lastWave) {
           this.state = 'won'; this.endTimer = 3;
@@ -1178,8 +1205,8 @@ export class Engine {
       bossHp = bosses.reduce((s, b) => s + Math.max(0, b.hp), 0) / bosses.reduce((s, b) => s + b.max, 0);
     }
     const m = this.cfg.mode;
-    const title = m === 'story' ? `WORLD ${this.worldBase + 1} · ${this.theme.name}` : m === 'endless' ? 'ABYSSAL LOOP' : m === 'tutorial' ? 'TRAINING VOID' : this.theme.name;
-    const waveLabel = m === 'story' ? (this.wave <= 7 ? `WAVE ${this.wave}/7` : 'BOSS WAVE') : m === 'endless' ? `WAVE ${this.wave}` : m === 'tutorial' ? '' : 'BOSS FIGHT';
+    const title = m === 'story' ? `WORLD ${this.worldBase + 1} · ${this.theme.name}` : m === 'endless' ? 'ABYSSAL LOOP' : m === 'tutorial' ? 'TRAINING VOID' : m === 'bossrush' ? 'PANTHEON OF THE SINGULARITY' : this.theme.name;
+    const waveLabel = m === 'story' ? (this.wave <= 7 ? `WAVE ${this.wave}/7` : 'BOSS WAVE') : m === 'endless' ? `WAVE ${this.wave}` : m === 'tutorial' ? '' : m === 'bossrush' ? `BOSS ${this.stats.bosses + 1} / ${this.cfg.rushCount === 12 ? 12 : 24}` : 'BOSS FIGHT';
     const ts = TUT_STEPS[this.tut.step];
     const prog = [Math.min(1, this.tut.dist / 30), Math.min(1, this.tut.rot / 1.4), Math.min(1, this.tut.hitsM / 10), Math.min(1, this.tut.pullT / 2), 1][this.tut.step] ?? 1;
     return {
