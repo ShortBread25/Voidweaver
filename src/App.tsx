@@ -181,6 +181,7 @@ export default function App() {
       const key = cfg.rushCount === 12 ? 'chapter1' : 'multiverse';
       const previous = np.bossRushBest[key] || 0;
       const record = res.won && (!previous || res.time < previous);
+      if (res.won) addLeaderboard({ name: p.name, wave: res.bosses, score: 0, chaos: false, date: Date.now(), mode: key === 'chapter1' ? 'Chapter I Rush' : 'Full Multiverse Rush', time: res.time });
       np = { ...np, bossRushBest: { ...np.bossRushBest, [key]: record ? res.time : previous } };
       commit(np);
       const format = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(2).padStart(5, '0')}`;
