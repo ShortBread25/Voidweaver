@@ -288,7 +288,7 @@ export function Recap({ data, onDone }: { data: RecapData; onDone: () => void })
   const cards = [
     { big: `${data.worlds}`, small: 'WORLDS CONQUERED', icon: '🌌', color: '#b36bff' },
     { big: `${data.kills}`, small: 'ENEMIES UNWOVEN', icon: '🕷', color: '#ff5fd2' },
-    { big: `${data.det}`, small: 'HAWKING DETONATIONS', icon: '☄', color: '#ffd23f' },
+    { big: '2×', small: 'STANCE BASE DAMAGE', icon: '✦', color: '#7fe9ff' },
     { big: `${data.bosses}`, small: 'BOSSES FELLED', icon: '☠', color: '#ff5577' },
     { big: `${Math.round(data.dust)}`, small: 'STARDUST HARVESTED', icon: '✧', color: '#ffe27a' },
     data.ending === 'grey'
