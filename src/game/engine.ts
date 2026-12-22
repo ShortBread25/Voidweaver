@@ -1501,7 +1501,7 @@ export class Engine {
         ctx.beginPath(); this.strokeLine3([[-dx * ARENA, -dz * ARENA], [0, 0], [dx * ARENA, dz * ARENA]], 0.6); ctx.stroke();
       }
     }
-    if (h && !['pulsar','nebula','holes'].includes(h.type)) {
+    if (h && 'phase' in h) {
       const color = this.theme.accent;
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = hexA(color, 0.5); ctx.lineWidth = 3;
       if (h.type === 'event-horizon-surges') { ctx.beginPath(); this.strokeLine3(this.circlePts(0,0,ARENA-((h.phase%8)>5.5?8:0),80),0.1,true); ctx.stroke(); }
