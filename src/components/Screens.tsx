@@ -129,10 +129,10 @@ export function WorldSelect({ profile, onPick, onBack }: { profile: Profile; onP
         })}
       </div>
       <div className="mt-5 mb-2 font-display text-xs tracking-[0.25em] text-fuchsia-200">CHAPTER II · BEYOND THE MULTIVERSE</div>
-      <div className="mb-3 text-xs text-white/55">{profile.progress >= 11 && profile.star === 1 ? 'The First Singularity has fallen. Chapter II is open.' : 'Clear World 12 on 1★ to unlock these twelve realities.'}</div>
+      <div className="mb-3 text-xs text-white/55">{profile.progress >= 12 && profile.star === 1 ? 'The First Singularity has fallen. Chapter II is open.' : 'Clear World 12 on 1★ to unlock these twelve realities.'}</div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {CHAPTER_TWO_WORLDS.map((w, i) => {
-          const open = profile.progress >= 11 && profile.star === 1 && i <= Math.max(0, profile.progress - 12);
+          const open = profile.progress >= 12 && profile.star === 1 && i <= profile.progress - 12;
           const best = profile.stars['w' + (i + 13)] || 0;
           return (
             <button key={w.id} disabled={!open} onClick={() => onPick(i + 12)}
@@ -142,7 +142,7 @@ export function WorldSelect({ profile, onPick, onBack }: { profile: Profile; onP
               <div className="relative">
                 <div className="font-display text-[10px] text-white/60">WORLD {w.id}</div>
                 <div className="font-display text-base font-bold" style={{ color: w.accent }}>{open ? w.name : '??? Locked'}</div>
-                <div className="text-[11px] text-white/60">{open ? w.sub : 'Clear World 12 on 1★'}</div>
+                <div className="text-[11px] text-white/60">{open ? w.sub : `Clear World ${i + 12} on 1★`}</div>
                 {open && <><div className="mt-2 text-[11px] text-white/80">Hazard: <b>{w.hazard.name}</b></div><div className="text-[10px] text-white/50">{w.hazard.mechanic}</div><div className="mt-1">{best ? <Stars n={best} /> : <span className="text-[10px] text-white/40">uncleared</span>}</div></>}
               </div>
             </button>
