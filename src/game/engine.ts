@@ -76,7 +76,9 @@ interface Hole { x: number; z: number; t: number; life: number }
 
 interface Theme { name: string; sky: [string, string]; accent: string; planet: string }
 
-type Hazard = null | { type: 'pulsar' | 'nebula' | 'holes'; t: number; angle: number; holes: Hole[]; reroll: number };
+type HazardKind2 = 'plasma-clouds' | 'drifting-wreckage' | 'pulsar-sweep' | 'prism-refraction' | 'gravity-lenses' | 'frost-trails' | 'gravity-tides' | 'void-thorns' | 'rewind-zones' | 'polarity-fields' | 'starfall' | 'event-horizon-surges';
+type Hazard = null | { type: 'pulsar' | 'nebula' | 'holes'; t: number; angle: number; holes: Hole[]; reroll: number }
+  | { type: HazardKind2; t: number; angle: number; reroll: number; phase: number; x: number; z: number; x2: number; z2: number };
 
 const TUT_STEPS = [
   { title: 'Move through the void', text: 'Use W A S D to skate across the arena. The camera floats behind you.', kind: 'task' as const },
@@ -168,7 +170,7 @@ export class Engine {
     this.rewardM = cfg.mode === 'tutorial' ? 0 : si.reward;
 
     // theme + base difficulty
-    const w = clamp(cfg.world, 0, 11);
+    const w = clamp(cfg.world, 0, 23);
     this.worldBase = cfg.mode === 'story' ? w : cfg.mode === 'tyrant' ? 8 : cfg.mode.startsWith('finale') ? 11 : cfg.mode === 'endless' ? 0 : 0;
     if (cfg.mode === 'bossrush') {
       this.theme = { name: 'Pantheon of the Singularity', sky: ['#03000b', '#28103f'], accent: '#c5a0ff', planet: '#120b2c' };
@@ -180,13 +182,13 @@ export class Engine {
     } else if (cfg.mode === 'finale-all') {
       this.theme = { name: 'The Twelve Thrones', sky: ['#000000', '#2a0a2a'], accent: '#ff5fd2', planet: '#552255' };
     } else {
-      const W0 = WORLDS[w];
+      const W0 = w >= 12 ? CHAPTER_TWO_WORLDS[w - 12] : WORLDS[w];
       this.theme = { name: W0.name, sky: W0.sky, accent: W0.accent, planet: W0.planet };
     }
 
     // lock for 3-star restriction
     if (cfg.star === 3 && cfg.mode !== 'tutorial' && cfg.mode !== 'endless') {
-      if (cfg.mode === 'story') this.lock = WORLDS[w].lock;
+      if (cfg.mode === 'story') this.lock = w >= 12 ? CHAPTER_TWO_WORLDS[w - 12].lock : WORLDS[w].lock;
       else if (cfg.mode === 'tyrant') this.lock = TYRANTS[cfg.tyrant % 9].lock || 'S';
       else this.lock = cfg.mode === 'finale-grey' ? 'S' : 'M';
     }
@@ -331,8 +333,9 @@ export class Engine {
         const count = Math.min(28, Math.round(5 + n * 1.8 + w * 0.7));
         this.fillQueue(count, n, w);
       } else {
-        text = 'BOSS'; sub = WORLDS[w].boss.name + ' — ' + WORLDS[w].boss.title;
-        this.bossQueue.push({ def: WORLDS[w].boss, hpMul: 1, x: 0, z: 22, story: w });
+        const world = w >= 12 ? CHAPTER_TWO_WORLDS[w - 12] : WORLDS[w];
+        text = 'BOSS'; sub = world.boss.name + ' — ' + world.boss.title;
+        this.bossQueue.push({ def: world.boss, hpMul: 1, x: 0, z: 22, story: w });
         for (let i = 0; i < 4; i++) this.queue.push({ kind: 'drifter' });
       }
     } else if (m === 'endless') {
@@ -387,7 +390,9 @@ export class Engine {
         'At the edge, the signal becomes a name I cannot yet speak.',
       ];
       this.waveTimer = 0;
-      this.showCinematic('world', 'WORLD ' + (w + 1) + ' · ' + this.theme.name, 'A REALITY ON THE VERGE OF COLLAPSE', reflections[w] || 'The signal draws nearer.');
+      const chapterWorld = w >= 12 ? CHAPTER_TWO_WORLDS[w - 12] : null;
+      const intro = chapterWorld ? chapterWorld.hazard.intro + ' ' + chapterWorld.hazard.counterplay : 'A REALITY ON THE VERGE OF COLLAPSE';
+      this.showCinematic('world', 'WORLD ' + (w + 1) + ' · ' + this.theme.name, intro, reflections[w % 12] || 'The signal draws nearer.');
     } else if ((m === 'story' && n === 8) || m === 'tyrant' || m === 'finale-grey' || m === 'finale-all') {
       this.waveTimer = 0;
       const bossName = this.bossQueue[0]?.def.name || 'THE TWELVE';
@@ -692,7 +697,7 @@ export class Engine {
     if (im > 0) { ix /= im; iz /= im; }
     const attack = this.mouseDown || this.keys.has('KeyJ') || this.keys.has('KeyK');
     p.channel = attack && p.stance === 'S';
-    const nebula = this.hazard?.type === 'nebula';
+    const nebula = this.hazard?.type === 'nebula' || this.hazard?.type === 'plasma-clouds';
     let speed = 15 * (1 + 0.07 * this.lv('legs')) * (p.channel ? 0.7 : 1) * (nebula ? 1.35 : 1);
     if (this.tether.active) {
       const tether = this.tether;
@@ -906,6 +911,31 @@ export class Engine {
     const h = this.hazard;
     if (!h || this.waveState !== 'fight') return;
     const p = this.p;
+    if (h.type !== 'pulsar' && h.type !== 'nebula' && h.type !== 'holes') {
+      h.t += dt; h.phase += dt;
+      const warn = (h.phase % 8) > 4.8;
+      const hit = (h.phase % 8) > 5.5;
+      const dx = h.x2 - h.x, dz = h.z2 - h.z, len = Math.hypot(dx, dz) || 1;
+      const along = clamp(((p.x-h.x)*dx+(p.z-h.z)*dz)/(len*len),0,1);
+      const dist = Math.hypot(p.x-(h.x+dx*along),p.z-(h.z+dz*along));
+      if (hit && dist < 2.1) this.hurt(8 * this.dmgM, 0.4);
+      if (h.type === 'gravity-tides' || h.type === 'gravity-lenses') {
+        const cx = h.type === 'gravity-tides' ? 0 : h.x, cz = h.type === 'gravity-tides' ? 0 : h.z;
+        const d = Math.hypot(p.x-cx,p.z-cz) || 1, force = (h.type === 'gravity-tides' ? 5 : 7) * dt * (h.type === 'gravity-tides' && Math.sin(h.phase*1.4)<0 ? -1 : 1);
+        p.vx += (cx-p.x)/d*force; p.vz += (cz-p.z)/d*force;
+      }
+      if (h.type === 'frost-trails' && dist < 3) { p.vx *= Math.max(0,1-dt*1.8); p.vz *= Math.max(0,1-dt*1.8); }
+      if (h.type === 'void-thorns' && hit && Math.hypot(p.x-h.x,p.z-h.z)<6) this.hurt(7*this.dmgM,0.5);
+      if (h.type === 'rewind-zones' && hit && Math.hypot(p.x-h.x,p.z-h.z)<7) { p.x += (h.x-p.x)*dt*2; p.z += (h.z-p.z)*dt*2; }
+      if (h.type === 'polarity-fields' && hit && Math.hypot(p.x-h.x,p.z-h.z)<9) { p.vx *= -1; p.vz *= -1; }
+      if (h.type === 'drifting-wreckage') { h.x += Math.sin(h.phase*.35)*dt*2; h.z += Math.cos(h.phase*.28)*dt*1.5; }
+      if (h.type === 'event-horizon-surges' && hit) { const d=Math.hypot(p.x,p.z)||1; if(d>ARENA-9){p.x-=p.x/d*dt*12;p.z-=p.z/d*dt*12;} }
+      if (h.type === 'starfall' && hit && Math.hypot(p.x-h.x,p.z-h.z)<4) this.hurt(10*this.dmgM,0.45);
+      if (h.type === 'prism-refraction' && hit && dist<2) this.hurt(9*this.dmgM,0.45);
+      if (h.type === 'plasma-clouds' && hit && dist<4) this.hurt(10*this.dmgM,0.45);
+      if (h.phase % 8 > 7.7) { h.x=rnd(-25,25); h.z=rnd(-25,25); h.x2=rnd(-25,25); h.z2=rnd(-25,25); }
+      h.reroll -= dt; return;
+    }
     h.t += dt;
     if (h.type === 'pulsar') {
       h.angle += 0.75 * dt;
@@ -935,6 +965,12 @@ export class Engine {
   }
 
   rollHazard() {
+    if (this.cfg.mode === 'story' && this.worldBase >= 12) {
+      const def = CHAPTER_TWO_WORLDS[this.worldBase - 12].hazard;
+      this.hazard = { type: def.kind, t: 0, angle: Math.random()*TAU, reroll: 30, phase: Math.random()*8, x: rnd(-22,22), z: rnd(-22,22), x2: rnd(-22,22), z2: rnd(-22,22) };
+      this.combo = { text: `CHAPTER II — ${def.name}: ${def.mechanic}`, t: 4 };
+      return;
+    }
     if (!this.cfg.chaos || this.cfg.mode === 'tutorial') { this.hazard = null; return; }
     const types: ('pulsar' | 'nebula' | 'holes')[] = ['pulsar', 'nebula', 'holes'];
     const type = types[Math.floor(Math.random() * 3)];
@@ -1464,6 +1500,20 @@ export class Engine {
         ctx.strokeStyle = hexA('#ff7bf0', a); ctx.lineWidth = w;
         ctx.beginPath(); this.strokeLine3([[-dx * ARENA, -dz * ARENA], [0, 0], [dx * ARENA, dz * ARENA]], 0.6); ctx.stroke();
       }
+    }
+    if (h && !['pulsar','nebula','holes'].includes(h.type)) {
+      const color = this.theme.accent;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = hexA(color, 0.5); ctx.lineWidth = 3;
+      if (h.type === 'event-horizon-surges') { ctx.beginPath(); this.strokeLine3(this.circlePts(0,0,ARENA-((h.phase%8)>5.5?8:0),80),0.1,true); ctx.stroke(); }
+      else if (h.type === 'gravity-lenses' || h.type === 'gravity-tides' || h.type === 'rewind-zones' || h.type === 'void-thorns' || h.type === 'starfall') {
+        const r = h.type === 'gravity-lenses' ? 8 : h.type === 'gravity-tides' ? 20 : h.type === 'rewind-zones' ? 7 : h.type === 'void-thorns' ? 6 : 4;
+        ctx.beginPath(); this.strokeLine3(this.circlePts(h.x,h.z,r,48),0.12,true); ctx.stroke();
+      } else if (h.type === 'frost-trails' || h.type === 'drifting-wreckage' || h.type === 'plasma-clouds' || h.type === 'prism-refraction' || h.type === 'pulsar-sweep' || h.type === 'polarity-fields') {
+        ctx.beginPath(); this.strokeLine3([[h.x,h.z],[h.x2,h.z2]],0.2); ctx.stroke();
+        if (h.type === 'drifting-wreckage') { ctx.fillStyle=hexA(color,0.25); this.fillPoly3([[h.x-3,h.z-1],[h.x+3,h.z-1],[h.x+2,h.z+1],[h.x-2,h.z+1]],0.1); }
+      }
+      if ((h.phase%8)>4.8) { ctx.strokeStyle=hexA('#ffffff',0.9); ctx.beginPath(); this.strokeLine3([[h.x,h.z],[h.x2,h.z2]],0.25); ctx.stroke(); }
+      ctx.restore();
     }
     if (h && h.type === 'holes') {
       for (const hole of h.holes) {
