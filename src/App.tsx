@@ -121,7 +121,7 @@ export default function App() {
     const g = shopFor;
     setShopFor(null);
     if (!g) return;
-    if (g.world >= 11) setScreen('ending');
+    if (g.world === 11 || g.world >= 23) setScreen('ending');
     else startStory(g.world + 1, false);
   };
 
