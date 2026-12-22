@@ -72,10 +72,10 @@ export function MenuBackground({ tyrant }: { tyrant: BossDef | null }) {
 }
 
 export default function Menu({
-  profile, onUpdate, onStory, onWorlds, onEndless, onTutorial, onLeaderboard, onCollection, onAccounts, onTyrant, onFinale,
+  profile, onUpdate, onStory, onWorlds, onEndless, onBossRush, onTutorial, onLeaderboard, onCollection, onAccounts, onTyrant, onFinale,
 }: {
   profile: Profile; onUpdate: (fn: (p: Profile) => Profile) => void;
-  onStory: () => void; onWorlds: () => void; onEndless: () => void; onTutorial: () => void; onLeaderboard: () => void;
+  onStory: () => void; onWorlds: () => void; onEndless: () => void; onBossRush: (count: 12 | 24) => void; onTutorial: () => void; onLeaderboard: () => void;
   onCollection: () => void; onAccounts: () => void; onTyrant: (idx: number) => void; onFinale: () => void;
 }) {
   const unlocked = profile.endings.grey || profile.endings.all;
@@ -89,6 +89,7 @@ export default function Menu({
   const nextWorld = Math.min(profile.progress, 11);
   const done = profile.progress >= 12;
   const tBest = def ? profile.stars['t' + (ty + 1)] || 0 : 0;
+  const rushTime = (seconds: number) => seconds ? `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(2).padStart(5, '0')}` : '—';
   const bossMsg = (
     def && (
       <Panel className="fade-up w-full max-w-sm">
@@ -126,6 +127,18 @@ export default function Menu({
             <Btn onClick={onEndless}>∞ Abyssal Loop</Btn>
           </div>
           {done && <Btn variant="gold" onClick={onFinale}>✦ The Final Choice (Dual Endings)</Btn>}
+          <Panel className="w-full">
+            <div className="font-display text-xs font-black tracking-[0.28em] text-fuchsia-200">PANTHEON OF THE SINGULARITY</div>
+            <div className="mt-1 text-[11px] text-white/55">TRUE BOSS RUSH · sequential boss fights · no regular waves</div>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <Btn variant="danger" small onClick={() => onBossRush(12)}>CHAPTER I · 12 BOSSES</Btn>
+              <Btn variant="danger" small onClick={() => onBossRush(24)}>FULL MULTIVERSE · 24</Btn>
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] text-white/50">
+              <span>Best: {rushTime(profile.bossRushBest?.chapter1 || 0)}</span>
+              <span>Best: {rushTime(profile.bossRushBest?.multiverse || 0)}</span>
+            </div>
+          </Panel>
           <label className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-xs ${profile.chaos ? 'border-fuchsia-300 bg-fuchsia-900/40' : 'border-white/10 bg-black/50'}`}>
             <input type="checkbox" checked={profile.chaos} onChange={(e) => onUpdate((p) => ({ ...p, chaos: e.target.checked }))} className="h-4 w-4" />
             <span><b className="font-display text-fuchsia-200">COSMIC CHAOS</b> <span className="text-white/60">· +35% stardust · random Pulsar lasers / zero-friction nebula / mini black holes</span></span>
