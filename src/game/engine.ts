@@ -23,6 +23,7 @@ export interface HudState {
   title: string; waveLabel: string; enemies: number; dust: number; score: number;
   ult: number; ultState: 'locked' | 'disabled' | 'charging' | 'ready';
   dash: number; dashOwned: boolean;
+  tether: boolean; style: string; styleProgress: number; styleBonus: number;
   bossName: string | null; bossHp: number;
   banner: { text: string; sub: string; key: number } | null;
   hazard: string | null; kills: number; combo: string | null;
@@ -106,6 +107,12 @@ export class Engine {
   p = { x: 0, z: 0, vx: 0, vz: 0, hp: 100, max: 100, stance: 'S' as Stance, facing: 0, iframes: 0, swCd: 0, fireCd: 0, dashCd: 0, dashT: 0, dvx: 0, dvz: 0, walk: 0, moving: 0, channel: false, crushSnd: 0 };
   cam = { yaw: 0, manual: 0, x: 0, y: 7, z: 0, fx: 0, fz: 1, rx: 1, rz: 0, cp: Math.cos(0.32), sp: Math.sin(0.32) };
   pullingNow = 0;
+  tether: { active: boolean; targetId: number | null; x: number; z: number; angle: number; radius: number; time: number } = { active: false, targetId: null, x: 0, z: 0, angle: 0, radius: 8, time: 0 };
+  stylePoints = 0;
+  styleTimer = 0;
+  styleRank = 'D';
+  styleSwaps = 0;
+  styleBonus = 0;
   meter = 0;
   dust = 0;
   score = 0;
@@ -206,7 +213,7 @@ export class Engine {
     on(this.canvas, 'mousedown', (e: MouseEvent) => {
       audio.resumeMusic();
       if (e.button === 0) this.mouseDown = true;
-      if (e.button === 2) this.toggleStance();
+      if (e.button === 2) this.tryTether();
     });
     on(this.canvas, 'contextmenu', (e: Event) => e.preventDefault());
     this.resize();
@@ -266,6 +273,7 @@ export class Engine {
     else if (e.code === 'Digit1') this.setStance('S');
     else if (e.code === 'Digit2') this.setStance('M');
     else if (e.code === 'KeyR') this.tryUlt();
+    else if (e.code === 'KeyF') this.tryTether();
     else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.tryDash();
   }
 
@@ -412,8 +420,60 @@ export class Engine {
     if (p.swCd > 0) return;
     p.stance = s;
     p.swCd = 0.25 * this.cdMult;
+    this.addStyle(35, 'STANCE SHIFT');
     audio.play('switch');
     this.burst(p.x, 1.4, p.z, 14, s === 'S' ? '#b36bff' : '#ffffff', 10, 0.35);
+  }
+
+  styleName(points = this.stylePoints) {
+    return points >= 1000 ? 'VOID-GOD' : points >= 700 ? 'S' : points >= 450 ? 'A' : points >= 250 ? 'B' : points >= 100 ? 'C' : 'D';
+  }
+
+  addStyle(points: number, label: string) {
+    this.styleTimer = 7;
+    this.stylePoints = Math.min(1100, this.stylePoints + points);
+    const next = this.styleName();
+    if (next !== this.styleRank) {
+      this.styleRank = next;
+      this.combo = { text: next === 'VOID-GOD' ? 'VOID-GOD' : `STYLE RANK ${next}`, t: 1.8 };
+      audio.play('pulse');
+      audio.setStyleTier(next === 'VOID-GOD' ? 6 : next === 'S' ? 5 : next === 'A' ? 4 : next === 'B' ? 3 : next === 'C' ? 2 : 1);
+    } else {
+      this.combo = { text: label, t: 0.8 };
+    }
+  }
+
+  tryTether() {
+    if (this.paused || this.state !== 'playing' || this.ult.active) return;
+    const t = this.tether;
+    if (t.active) {
+      const tx = t.targetId === null ? t.x : (this.enemies.find(e => e.id === t.targetId && !e.dead)?.x ?? t.x);
+      const tz = t.targetId === null ? t.z : (this.enemies.find(e => e.id === t.targetId && !e.dead)?.z ?? t.z);
+      const tangent = t.angle + Math.PI / 2;
+      this.p.dashT = 0.16;
+      this.p.dvx = Math.cos(tangent) * 68;
+      this.p.dvz = -Math.sin(tangent) * 68;
+      this.p.iframes = Math.max(this.p.iframes, 0.18);
+      t.active = false;
+      t.targetId = null;
+      this.addStyle(170, 'WEB SLINGSHOT');
+      this.burst(this.p.x, 1.2, this.p.z, 24, '#7fe9ff', 18, 0.4);
+      audio.play('dash');
+      void tx; void tz;
+      return;
+    }
+    const target = this.findAim();
+    if (target && Math.hypot(target.x - this.p.x, target.z - this.p.z) < 34) {
+      t.targetId = target.id; t.x = target.x; t.z = target.z;
+    } else {
+      const a = this.p.facing;
+      t.targetId = null; t.x = this.p.x + Math.sin(a) * 12; t.z = this.p.z + Math.cos(a) * 12;
+    }
+    t.radius = clamp(Math.hypot(this.p.x - t.x, this.p.z - t.z), 6, 15);
+    t.angle = Math.atan2(this.p.x - t.x, this.p.z - t.z);
+    t.time = 0; t.active = true;
+    this.addStyle(70, 'WEB ATTACHED');
+    audio.play('pulse');
   }
 
   repel(radius: number, force: number) {
@@ -433,6 +493,8 @@ export class Engine {
     const l = this.lv('dash');
     if (l <= 0) { audio.play('deny'); this.pushText(p.x, 3.5, p.z, 'Buy Void Step in the Shop', '#ffd23f', 1); return; }
     if (p.dashCd > 0) return;
+    const nearThreat = this.enemies.some(e => !e.dead && Math.hypot(e.x - p.x, e.z - p.z) < 5.5);
+    if (nearThreat) this.addStyle(65, 'PHASE DODGE');
     let ix = 0, iz = 0;
     const { fx, fz, rx, rz } = this.cam;
     if (this.keys.has('KeyW')) { ix += fx; iz += fz; }
@@ -466,6 +528,7 @@ export class Engine {
     p.hp -= dmg;
     p.iframes = ifr;
     this.stats.dmgTaken += dmg;
+    this.stylePoints = 0; this.styleRank = 'D'; this.styleTimer = 0; this.styleBonus = 0; audio.setStyleTier(0);
     this.shake = Math.max(this.shake, 0.35);
     this.hurtFlash = 1;
     audio.play('hurt');
@@ -493,10 +556,12 @@ export class Engine {
     if (e.dead) return;
     e.dead = true;
     this.stats.kills++;
+    if (this.styleTimer > 0) this.addStyle(boss ? 110 : 12, boss ? 'BOSS FINISH' : 'CHAIN KILL');
     const boss = e.kind === 'boss';
     if (boss) this.stats.bosses++;
     const siphon = 1 + 0.1 * this.lv('siphon');
-    const val = e.val * (1 + this.diffW() * 0.12) * this.rewardM * (this.cfg.chaos ? 1.35 : 1) * siphon;
+    const styleReward = this.styleRank === 'VOID-GOD' ? 1.5 : this.styleRank === 'S' ? 1.3 : this.styleRank === 'A' ? 1.2 : 1;
+    const val = e.val * (1 + this.diffW() * 0.12) * this.rewardM * (this.cfg.chaos ? 1.35 : 1) * siphon * styleReward;
     const n = boss ? 14 : e.kind === 'brute' ? 3 : e.kind === 'swarmer' ? 1 : 2;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * TAU;
@@ -546,6 +611,8 @@ export class Engine {
     }
     this.t += dt;
     const p = this.p;
+    this.styleTimer = Math.max(0, this.styleTimer - dt);
+    if (this.styleTimer <= 0 && this.stylePoints > 0) { this.stylePoints = Math.max(0, this.stylePoints - 18 * dt); const rank = this.styleName(); if (rank !== this.styleRank) { this.styleRank = rank; audio.setStyleTier(rank === 'VOID-GOD' ? 6 : rank === 'S' ? 5 : rank === 'A' ? 4 : rank === 'B' ? 3 : rank === 'C' ? 2 : 1); } }
 
     // camera input
     let turn = 0;
@@ -575,7 +642,28 @@ export class Engine {
     p.channel = attack && p.stance === 'S';
     const nebula = this.hazard?.type === 'nebula';
     let speed = 15 * (1 + 0.07 * this.lv('legs')) * (p.channel ? 0.7 : 1) * (nebula ? 1.35 : 1);
-    if (p.dashT > 0) {
+    if (this.tether.active) {
+      const tether = this.tether;
+      const target = tether.targetId === null ? null : this.enemies.find(e => e.id === tether.targetId && !e.dead);
+      if (tether.targetId !== null && !target) tether.active = false;
+      else {
+        if (target) { tether.x = target.x; tether.z = target.z; }
+        tether.time += dt;
+        tether.angle += (2.8 + (ix * Math.cos(tether.angle) - iz * Math.sin(tether.angle)) * 1.8) * dt;
+        const tx = tether.x + Math.sin(tether.angle) * tether.radius;
+        const tz = tether.z + Math.cos(tether.angle) * tether.radius;
+        p.vx = (tx - p.x) * Math.min(18, 1 / Math.max(dt, 0.001));
+        p.vz = (tz - p.z) * Math.min(18, 1 / Math.max(dt, 0.001));
+        p.x = tx; p.z = tz;
+        if (target && target.kind !== 'boss') {
+          for (const e of this.enemies) {
+            if (e.dead || e.id === target.id || e.kind === 'boss' || e.kind === 'dummy') continue;
+            const d = Math.hypot(e.x - target.x, e.z - target.z);
+            if (d < 12 && d > 0.01) { e.x += (target.x - e.x) / d * 10 * dt; e.z += (target.z - e.z) / d * 10 * dt; }
+          }
+        }
+      }
+    } else if (p.dashT > 0) {
       p.dashT -= dt;
       p.x += p.dvx * dt; p.z += p.dvz * dt;
       if (Math.random() < 0.7) this.burst(p.x, 1.2, p.z, 2, '#b36bff', 3, 0.3);
@@ -1062,6 +1150,7 @@ export class Engine {
       dash: this.lv('dash') > 0 ? clamp(1 - p.dashCd / ((5 - 0.7 * this.lv('dash')) * this.cdMult), 0, 1) : 0, dashOwned: this.lv('dash') > 0,
       bossName, bossHp, banner: this.banner ? { text: this.banner.text, sub: this.banner.sub, key: this.banner.key } : null,
       hazard: this.hazard ? this.hazard.type : null, kills: this.stats.kills, combo: this.combo ? this.combo.text : null,
+      tether: this.tether.active, style: this.styleRank, styleProgress: this.stylePoints / 1000, styleBonus: this.styleRank === 'VOID-GOD' ? 50 : this.styleRank === 'S' ? 30 : this.styleRank === 'A' ? 20 : 0,
       tutorial: m === 'tutorial' ? { step: this.tut.step, total: TUT_STEPS.length, title: ts.title, text: ts.text, kind: ts.kind, progress: prog } : null,
       paused: this.paused, state: this.state, ultActive: this.ult.active,
     };
@@ -1302,6 +1391,18 @@ export class Engine {
         ctx.strokeStyle = hexA('#b36bff', 0.35); ctx.lineWidth = 2;
         ctx.beginPath(); this.strokeLine3(this.circlePts(hole.x, hole.z, 14, 40), 0.05, true); ctx.stroke();
       }
+    }
+    // cosmic silk tether
+    if (this.tether.active) {
+      const target = this.tether.targetId === null ? null : this.enemies.find(e => e.id === this.tether.targetId && !e.dead);
+      const tx = target?.x ?? this.tether.x, tz = target?.z ?? this.tether.z;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = hexA('#7fe9ff', 0.9); ctx.lineWidth = 3;
+      ctx.shadowColor = '#7fe9ff'; ctx.shadowBlur = 14;
+      ctx.beginPath(); this.strokeLine3([[this.p.x, this.p.z], [tx, tz]], 1.1); ctx.stroke();
+      ctx.strokeStyle = hexA('#b36bff', 0.5); ctx.lineWidth = 1;
+      ctx.beginPath(); this.strokeLine3(this.circlePts(tx, tz, this.tether.radius, 48), 0.08, true); ctx.stroke();
+      ctx.restore();
     }
     // singularity field
     const p = this.p;
