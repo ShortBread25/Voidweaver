@@ -191,17 +191,17 @@ export function Collection({ profile, onUpdate, onBack }: { profile: Profile; on
 export function Leaderboard({ entries, me, onBack }: { entries: LeaderEntry[]; me: string; onBack: () => void }) {
   return (
     <Backdrop>
-      <Title sub="Abyssal Loop — local top scores on this device.">∞ Leaderboard</Title>
+      <Title sub="Local records on this device · Abyssal Loop scores and Pantheon clear times.">✦ VOIDWEAVER Leaderboard</Title>
       <Panel>
         {entries.length === 0 ? (
           <div className="py-8 text-center text-white/50">No runs yet. Descend into the Abyssal Loop to claim a place.</div>
         ) : (
           <table className="w-full text-left text-sm">
-            <thead className="font-display text-[11px] text-cyan-200"><tr><th className="p-2">#</th><th>Spider</th><th>Wave</th><th>Score</th><th>Chaos</th><th>Date</th></tr></thead>
+            <thead className="font-display text-[11px] text-cyan-200"><tr><th className="p-2">#</th><th>Spider</th><th>Mode</th><th>Record</th><th>Date</th></tr></thead>
             <tbody>
               {entries.slice(0, 15).map((e, i) => (
                 <tr key={i} className={`border-t border-white/5 ${e.name === me ? 'bg-fuchsia-900/20' : ''}`}>
-                  <td className="p-2 font-display text-amber-300">{i + 1}</td><td className="font-bold">{e.name}</td><td>{e.wave}</td><td>{e.score}</td><td>{e.chaos ? '⚡' : ''}</td>
+                  <td className="p-2 font-display text-amber-300">{i + 1}</td><td className="font-bold">{e.name}</td><td className="text-xs">{e.mode || 'Abyssal Loop'}</td><td>{e.time ? `${Math.floor(e.time / 60)}:${(e.time % 60).toFixed(2).padStart(5, '0')}` : `Wave ${e.wave} · ${e.score} pts ${e.chaos ? '⚡' : ''}`}</td>
                   <td className="text-xs text-white/50">{new Date(e.date).toLocaleDateString()}</td>
                 </tr>
               ))}
