@@ -86,8 +86,8 @@ export default function Menu({
     setTy(n);
     onUpdate((p) => ({ ...p, tyrantIdx: n }));
   };
-  const nextWorld = Math.min(profile.progress, 11);
-  const done = profile.progress >= 12;
+  const nextWorld = Math.min(profile.progress, 23);
+  const done = profile.progress >= 24;
   const tBest = def ? profile.stars['t' + (ty + 1)] || 0 : 0;
   const rushTime = (seconds: number) => seconds ? `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(2).padStart(5, '0')}` : '—';
   const bossMsg = (
