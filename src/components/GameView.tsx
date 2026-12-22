@@ -38,12 +38,16 @@ export default function GameView({
         <div key={h.cinematic.key} className="absolute inset-0 z-40 flex items-center justify-center bg-black/75 px-6 text-center backdrop-blur-[3px]">
           <div className="cinematic-enter max-w-3xl">
             <div className="mb-4 font-display text-[10px] tracking-[0.55em] text-cyan-200/80">
-              {h.cinematic.kind === 'world' ? 'REALITY TRANSIT' : h.cinematic.kind === 'boss' ? 'THREAT DETECTED' : 'ENTITY COLLAPSE'}
+              {h.cinematic.kind === 'world' ? 'REALITY TRANSIT' : h.cinematic.kind === 'boss' && h.cinematic.subtitle === 'ALL BOSSES · ONE GAUNTLET' ? 'PANTHEON STORM-IN' : h.cinematic.kind === 'boss' ? 'THREAT DETECTED' : 'ENTITY COLLAPSE'}
             </div>
             <div className="font-display text-3xl font-black uppercase tracking-[0.12em] text-white drop-shadow-[0_0_28px_rgba(127,233,255,0.65)] md:text-6xl">{h.cinematic.title}</div>
             <div className="mt-3 font-display text-xs tracking-[0.28em] text-fuchsia-200 md:text-sm">{h.cinematic.subtitle}</div>
             <div className="mx-auto mt-7 h-px w-40 bg-gradient-to-r from-transparent via-cyan-200 to-transparent" />
-            <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-white/75 md:text-base">{h.cinematic.lore}</p>
+            {h.cinematic.subtitle === 'ALL BOSSES · ONE GAUNTLET' ? (
+              <div className="mx-auto mt-5 grid max-h-36 max-w-3xl grid-cols-2 gap-x-5 gap-y-1 overflow-hidden text-left text-[9px] font-display tracking-[0.12em] text-white/60 sm:grid-cols-3 md:grid-cols-4">
+                {h.cinematic.lore.split('  ·  ').map((name, i) => <div key={i} className="animate-pulse" style={{ animationDelay: `${i * 35}ms` }}>{name}</div>)}
+              </div>
+            ) : <p className="mx-auto mt-5 max-w-xl text-sm leading-7 text-white/75 md:text-base">{h.cinematic.lore}</p>}
             <div className="mx-auto mt-8 h-1 w-48 overflow-hidden rounded-full bg-white/15"><div className="h-full bg-cyan-200" style={{ width: (h.cinematic.progress * 100) + '%' }} /></div>
             <button onClick={() => eng()?.skipCinematic()} className="pointer-events-auto mt-6 rounded-full border border-white/25 bg-black/60 px-5 py-2 font-display text-[10px] tracking-[0.25em] text-white/75 hover:border-cyan-200 hover:text-cyan-100">SKIP · K / ENTER</button>
           </div>
