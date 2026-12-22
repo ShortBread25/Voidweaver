@@ -1,3 +1,4 @@
+import { CHAPTER_TWO_WORLDS } from '../game/expansion';
 import { useEffect, useRef, useState } from 'react';
 import { WORLDS, SKINS, SHOP, STAR_INFO } from '../game/data';
 import { LeaderEntry, Profile, importProfileFile, exportProfile } from '../game/save';
@@ -98,6 +99,7 @@ export function WorldSelect({ profile, onPick, onBack }: { profile: Profile; onP
   return (
     <Backdrop>
       <Title sub={`Difficulty ${info.star}★ ${info.label} — ${info.desc}`}>Choose a World</Title>
+      <div className="mb-2 font-display text-xs tracking-[0.25em] text-cyan-200">CHAPTER I · THE SHATTERED CONSTELLATION</div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {WORLDS.map((w, i) => {
           const open = i <= profile.progress;
@@ -121,6 +123,27 @@ export function WorldSelect({ profile, onPick, onBack }: { profile: Profile; onP
                     <div className="mt-1">{best ? <Stars n={best} /> : <span className="text-[10px] text-white/40">uncleared</span>}</div>
                   </>
                 )}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-5 mb-2 font-display text-xs tracking-[0.25em] text-fuchsia-200">CHAPTER II · BEYOND THE MULTIVERSE</div>
+      <div className="mb-3 text-xs text-white/55">{profile.progress >= 11 && profile.star === 1 ? 'The First Singularity has fallen. Chapter II is open.' : 'Clear World 12 on 1★ to unlock these twelve realities.'}</div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {CHAPTER_TWO_WORLDS.map((w, i) => {
+          const open = profile.progress >= 11 && profile.star === 1 && i <= Math.max(0, profile.progress - 11);
+          const best = profile.stars['w' + (i + 13)] || 0;
+          return (
+            <button key={w.id} disabled={!open} onClick={() => onPick(i + 12)}
+              className="group relative cursor-pointer overflow-hidden rounded-xl border p-3 text-left transition-all enabled:hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-40"
+              style={{ borderColor: w.accent + '88', background: `linear-gradient(135deg, ${w.sky[0]}, ${w.sky[1]})` }}>
+              <div className="absolute -right-6 -top-6 h-24 w-24 rounded-full opacity-60 blur-sm" style={{ background: `radial-gradient(circle at 30% 30%, ${w.accent}, ${w.planet} 50%, transparent 70%)` }} />
+              <div className="relative">
+                <div className="font-display text-[10px] text-white/60">WORLD {w.id}</div>
+                <div className="font-display text-base font-bold" style={{ color: w.accent }}>{open ? w.name : '??? Locked'}</div>
+                <div className="text-[11px] text-white/60">{open ? w.sub : 'Clear World 12 on 1★'}</div>
+                {open && <><div className="mt-2 text-[11px] text-white/80">Hazard: <b>{w.hazard.name}</b></div><div className="text-[10px] text-white/50">{w.hazard.mechanic}</div><div className="mt-1">{best ? <Stars n={best} /> : <span className="text-[10px] text-white/40">uncleared</span>}</div></>}
               </div>
             </button>
           );
