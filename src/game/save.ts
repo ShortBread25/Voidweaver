@@ -31,6 +31,8 @@ export interface LeaderEntry {
   score: number;
   chaos: boolean;
   date: number;
+  mode?: 'Abyssal Loop' | 'Chapter I Rush' | 'Full Multiverse Rush';
+  time?: number;
 }
 
 const K_PROFILES = 'voidweaver.profiles.v1';
@@ -137,6 +139,6 @@ export const loadLeaderboard = (): LeaderEntry[] => read<LeaderEntry[]>(K_LEADER
 export const addLeaderboard = (e: LeaderEntry) => {
   const list = loadLeaderboard();
   list.push(e);
-  list.sort((a, b) => b.score - a.score);
+  list.sort((a, b) => (b.date || 0) - (a.date || 0));
   write(K_LEADER, list.slice(0, 25));
 };
