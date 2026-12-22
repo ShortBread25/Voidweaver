@@ -132,7 +132,7 @@ export function WorldSelect({ profile, onPick, onBack }: { profile: Profile; onP
       <div className="mb-3 text-xs text-white/55">{profile.progress >= 11 && profile.star === 1 ? 'The First Singularity has fallen. Chapter II is open.' : 'Clear World 12 on 1★ to unlock these twelve realities.'}</div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {CHAPTER_TWO_WORLDS.map((w, i) => {
-          const open = profile.progress >= 11 && profile.star === 1 && i <= Math.max(0, profile.progress - 11);
+          const open = profile.progress >= 11 && profile.star === 1 && i <= Math.max(0, profile.progress - 12);
           const best = profile.stars['w' + (i + 13)] || 0;
           return (
             <button key={w.id} disabled={!open} onClick={() => onPick(i + 12)}
