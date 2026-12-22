@@ -89,10 +89,10 @@ export default function App() {
   };
 
   // ---- starting games
-  const startGame = (mode: Mode, world = 0, tyrant = 0) => {
+  const startGame = (mode: Mode, world = 0, tyrant = 0, rushCount?: 12 | 24) => {
     const p = profRef.current!;
     const cfg: GameConfig = {
-      mode, world, tyrant,
+      mode, world, tyrant, rushCount,
       star: mode === 'endless' || mode === 'tutorial' ? 1 : p.star,
       chaos: mode === 'tutorial' ? false : p.chaos,
       upgrades: p.upgrades, skin: p.skin, crown: p.crown && p.crownOn, hasSlash: p.powers.includes('slash'),
@@ -177,6 +177,21 @@ export default function App() {
           { label: 'Main Menu', onClick: () => goMenu() },
         ],
       });
+    } else if (cfg.mode === 'bossrush') {
+      const key = cfg.rushCount === 12 ? 'chapter1' : 'multiverse';
+      const previous = np.bossRushBest[key] || 0;
+      const record = res.won && (!previous || res.time < previous);
+      np = { ...np, bossRushBest: { ...np.bossRushBest, [key]: record ? res.time : previous } };
+      commit(np);
+      const format = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(2).padStart(5, '0')}`;
+      setResult({
+        title: res.won ? 'PANTHEON CONQUERED' : 'THE PANTHEON CLAIMS YOU', color: '#b58cff',
+        lines: [`${res.bosses} / ${cfg.rushCount === 12 ? 12 : 24} bosses defeated`, `Clear time: ${format(res.time)}`, `${dustLine}`, record ? '✦ NEW PERSONAL BEST — recorded to this profile.' : previous ? `Personal best: ${format(previous)}` : 'No clear record yet. The gauntlet awaits.', 'Every boss was fought sequentially, with no regular waves.'],
+        buttons: [
+          { label: 'Run Gauntlet Again', variant: 'primary', onClick: () => startGame('bossrush', 0, 0, cfg.rushCount === 12 ? 12 : 24) },
+          { label: 'Main Menu', onClick: () => goMenu() },
+        ],
+      });
     } else if (cfg.mode === 'tyrant') {
       const t = TYRANTS[g.tyrant % 9];
       if (res.won) {
@@ -247,6 +262,7 @@ export default function App() {
           onStory={() => startStory(p.progress >= 12 ? 0 : Math.min(p.progress, 11))}
           onWorlds={() => setScreen('worlds')}
           onEndless={() => startGame('endless')}
+          onBossRush={(count) => startGame('bossrush', 0, 0, count)}
           onTutorial={() => startGame('tutorial')}
           onLeaderboard={() => { setLeader(loadLeaderboard()); setScreen('leaderboard'); }}
           onCollection={() => setScreen('collection')}
