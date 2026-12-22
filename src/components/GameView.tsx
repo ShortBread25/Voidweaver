@@ -86,12 +86,6 @@ export default function GameView({
 
           {/* bottom center */}
           <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2">
-            {h.stance === 'S' && h.detWindow > 0 && (
-              <div className="glow-pulse w-64 rounded-md border border-amber-300/70 bg-black/70 px-2 py-1">
-                <div className="text-center font-display text-[10px] text-amber-200">HAWKING WINDOW — SWITCH TO MULTIPLICITY!</div>
-                <div className="mt-1 h-1.5 overflow-hidden rounded bg-white/10"><div className="h-full bg-amber-300" style={{ width: `${h.detWindow * 100}%` }} /></div>
-              </div>
-            )}
             <div className="pointer-events-auto flex items-center gap-3">
               <button onClick={() => eng()?.setStance('S')} className={`cursor-pointer rounded-lg border px-3 py-2 font-display text-[11px] ${h.stance === 'S' ? 'border-violet-300 bg-violet-800/80' : 'border-white/10 bg-black/60 text-white/60'}`}>1 · SINGULARITY</button>
               <button onClick={() => eng()?.setStance('M')} className={`cursor-pointer rounded-lg border px-3 py-2 font-display text-[11px] ${h.stance === 'M' ? 'border-cyan-200 bg-cyan-800/70' : 'border-white/10 bg-black/60 text-white/60'}`}>2 · MULTIPLICITY</button>
