@@ -1086,6 +1086,7 @@ export class Engine {
       e.flash -= dt;
       e.atk -= dt;
       if (e.kind === 'boss') e.introT = Math.min(3.2, (e.introT || 0) + dt);
+      if (e.kind === 'boss' && this.cinematic?.kind === 'boss') { e.spawnT = Math.max(0, e.spawnT - dt); continue; }
       if (e.spawnT > 0) { e.spawnT -= dt; continue; }
       const dx = p.x - e.x, dz = p.z - e.z;
       const d = Math.hypot(dx, dz) || 1;
