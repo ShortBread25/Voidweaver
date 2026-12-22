@@ -1649,7 +1649,8 @@ export class Engine {
     // enemies
     for (const e of this.enemies) {
       if (e.dead) continue;
-      const hover = 1.2 + e.r * 0.6 + Math.sin(t * 2 + e.wob) * 0.25;
+      const introLift = e.kind === 'boss' ? (1 - clamp((e.introT || 0) / 2.8, 0, 1)) * 3.2 : 0;
+      const hover = 1.2 + e.r * 0.6 + introLift + Math.sin(t * 2 + e.wob) * 0.25;
       if (!this.proj(e.x, hover, e.z, this.pb)) continue;
       const { x, y, s, d } = this.pb; const cp = { x, y, s };
       items.push({ d, fn: () => {
