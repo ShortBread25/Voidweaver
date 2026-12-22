@@ -139,6 +139,11 @@ export const loadLeaderboard = (): LeaderEntry[] => read<LeaderEntry[]>(K_LEADER
 export const addLeaderboard = (e: LeaderEntry) => {
   const list = loadLeaderboard();
   list.push(e);
-  list.sort((a, b) => (b.date || 0) - (a.date || 0));
+  list.sort((a, b) => {
+    const am = a.mode || 'Abyssal Loop', bm = b.mode || 'Abyssal Loop';
+    if (am !== bm) return am.localeCompare(bm);
+    if (a.time && b.time) return a.time - b.time;
+    return b.score - a.score;
+  });
   write(K_LEADER, list.slice(0, 25));
 };
