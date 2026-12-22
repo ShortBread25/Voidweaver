@@ -33,6 +33,7 @@ export default function App() {
   const [shopFor, setShopFor] = useState<{ world: number } | null>(null);
   const [recap, setRecap] = useState<RecapData | null>(null);
   const [tutPrompt, setTutPrompt] = useState(false);
+  const [prologueOpen, setPrologueOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [leader, setLeader] = useState<LeaderEntry[]>([]);
   const runRef = useRef(zeroRun());
@@ -232,7 +233,7 @@ export default function App() {
       <ProfileScreen
         profiles={profiles} current={p?.name ?? null}
         onSelect={(n) => { const pr = loadProfiles()[n]; if (pr) login(pr); }}
-        onCreate={(n) => { const pr = newProfile(n); login(pr); setTutPrompt(true); }}
+        onCreate={(n) => { const pr = newProfile(n); login(pr); setTutPrompt(true); setPrologueOpen(true); }}
         onDelete={(n) => { deleteProfile(n); setProfiles(loadProfiles()); if (p?.name === n) { clearCurrent(); setProfile(null); profRef.current = null; setScreen('profile'); } }}
         onImport={(pr) => { saveProfile(pr); login(pr); }}
         onBack={p ? () => setScreen('menu') : undefined}
@@ -291,6 +292,19 @@ export default function App() {
   return (
     <div className="fixed inset-0 overflow-hidden bg-black text-white">
       {body}
+      {prologueOpen && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/90 px-6 backdrop-blur-md">
+          <div className="max-w-2xl text-center">
+            <div className="font-display text-[10px] tracking-[0.6em] text-fuchsia-200">VOIDWEAVER · PROLOGUE</div>
+            <h1 className="mt-5 font-display text-4xl font-black uppercase tracking-[0.12em] text-white md:text-6xl">The Shattered Constellation</h1>
+            <p className="mt-7 text-sm leading-8 text-white/75 md:text-base">Before time had edges, the First Singularity broke. Two primordial beings were torn apart, their shared essence scattered across the collapsing cosmos. One remains: the Voidweaver.</p>
+            <p className="mt-4 text-sm leading-8 text-white/75 md:text-base">Now it crosses dying realities, following the faint signal of its lost twin—and searching for an equal strong enough to breach the Edge of Everything.</p>
+            <p className="mt-5 font-display text-xs tracking-[0.3em] text-cyan-200">THE SIGNAL HAS BEGUN.</p>
+            <button onClick={() => setPrologueOpen(false)} className="mt-9 rounded-full border border-cyan-200/50 bg-cyan-950/50 px-8 py-3 font-display text-xs tracking-[0.25em] text-cyan-100 hover:bg-cyan-900/70">BEGIN THE JOURNEY</button>
+            <button onClick={() => setPrologueOpen(false)} className="ml-4 mt-9 px-4 py-3 font-display text-[10px] tracking-[0.2em] text-white/45 hover:text-white">SKIP</button>
+          </div>
+        </div>
+      )}
       {toast && (
         <div className="fade-up pointer-events-none fixed bottom-24 left-1/2 z-[70] -translate-x-1/2 rounded-xl border border-amber-300 bg-black/85 px-6 py-3 font-display text-lg font-black text-amber-300 shadow-[0_0_30px_rgba(255,210,63,0.6)]">
           {toast}
