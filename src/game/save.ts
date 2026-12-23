@@ -6,7 +6,7 @@ export interface Profile {
   skins: string[];
   skin: string;
   powers: string[]; // 'slash'
-  endings: { grey: boolean; all: boolean };
+  endings: { grey: boolean; all: boolean; frost?: boolean; release?: boolean };
   progress: number; // worlds cleared (0..12)
   stars: Record<string, number>; // best star per key (w1..w12, t1..t9, grey, all)
   crown: boolean;
@@ -16,7 +16,19 @@ export interface Profile {
   star: number; // selected difficulty
   tutorialDone: boolean;
   bestLoop: number;
-  totals: { kills: number; bosses: number; detonations: number; stardust: number };
+  totals: { kills: number; bosses: number; detonations: number; stardust: number; slingshots?: number };
+  // ---- v3 additions (all optional / defaulted so v1/v2 .json saves still load)
+  plusUnlocked?: boolean;
+  titles?: string[];
+  title?: string;
+  forge?: { core?: string; node?: string; trail?: string };
+  forgeOwned?: string[];
+  prismatic?: boolean;
+  prismaticOn?: boolean;
+  rushBest?: { r12?: number; r24?: number };
+  anomaly?: boolean;
+  seenPrologue?: boolean;
+  refund?: number;
 }
 
 export interface Settings {
@@ -55,7 +67,8 @@ export const newProfile = (name: string): Profile => ({
   star: 1,
   tutorialDone: false,
   bestLoop: 0,
-  totals: { kills: 0, bosses: 0, detonations: 0, stardust: 0 },
+  totals: { kills: 0, bosses: 0, detonations: 0, stardust: 0, slingshots: 0 },
+  plusUnlocked: false, titles: [], title: '', forge: {}, forgeOwned: [], prismatic: false, prismaticOn: true, rushBest: {}, anomaly: false, seenPrologue: false,
 });
 
 const sanitize = (p: any): Profile => {
@@ -67,6 +80,20 @@ const sanitize = (p: any): Profile => {
   merged.stars = { ...(p?.stars || {}) };
   if (!Array.isArray(merged.skins) || !merged.skins.includes('void')) merged.skins = ['void', ...(merged.skins || [])];
   if (!Array.isArray(merged.powers)) merged.powers = [];
+  if (!Array.isArray(merged.titles)) merged.titles = [];
+  if (!Array.isArray(merged.forgeOwned)) merged.forgeOwned = [];
+  merged.forge = { ...(p?.forge || {}) };
+  merged.rushBest = { ...(p?.rushBest || {}) };
+  if (typeof p?.seenPrologue !== 'boolean') merged.seenPrologue = true; // old saves never see the prologue again
+  // Hawking Detonation was removed in v3: refund anything spent on its amplifier
+  const hk = merged.upgrades.hawking || 0;
+  if (hk > 0) {
+    let refund = 0;
+    for (let i = 0; i < hk; i++) refund += Math.round(110 * Math.pow(1.6, i));
+    delete merged.upgrades.hawking;
+    merged.stardust += refund;
+    merged.refund = (merged.refund || 0) + refund;
+  }
   return merged;
 };
 
@@ -89,7 +116,9 @@ const write = (key: string, v: unknown) => {
 export const loadProfiles = (): Record<string, Profile> => {
   const raw = read<Record<string, any>>(K_PROFILES, {});
   const out: Record<string, Profile> = {};
-  Object.keys(raw).forEach((k) => (out[k] = sanitize(raw[k])));
+  let dirty = false;
+  Object.keys(raw).forEach((k) => { out[k] = sanitize(raw[k]); if (raw[k]?.upgrades?.hawking) dirty = true; });
+  if (dirty) write(K_PROFILES, out);
   return out;
 };
 export const saveProfile = (p: Profile) => {
@@ -108,7 +137,7 @@ export const getCurrentName = (): string | null => localStorage.getItem(K_CURREN
 export const clearCurrent = () => localStorage.removeItem(K_CURRENT);
 
 export const exportProfile = (p: Profile) => {
-  const blob = new Blob([JSON.stringify({ game: 'VOIDWEAVER', version: 1, profile: p }, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ game: 'VOIDWEAVER', version: 3, profile: p }, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

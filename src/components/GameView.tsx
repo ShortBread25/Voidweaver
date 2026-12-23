@@ -34,7 +34,14 @@ export default function GameView({
   return (
     <div className="absolute inset-0 bg-black">
       <canvas ref={canvasRef} className="h-full w-full" style={{ cursor: 'crosshair' }} />
-      {h && (
+      {h && h.cine && (
+        <div className="pointer-events-none absolute inset-0">
+          <div className="pointer-events-auto absolute bottom-[14%] right-5">
+            <Btn variant="gold" small onClick={() => eng()?.skipCutscene()}>⏭ Skip cutscene</Btn>
+          </div>
+        </div>
+      )}
+      {h && !h.cine && (
         <div className="pointer-events-none absolute inset-0 text-white">
           {/* top-left */}
           <div className="absolute left-4 top-3 w-72 max-w-[45vw]">
@@ -49,7 +56,10 @@ export default function GameView({
                 {h.stance === 'S' ? '● SINGULARITY' : '○ MULTIPLICITY'}
               </div>
               {h.lock && <div className="rounded-md border border-rose-400 bg-rose-950/80 px-2 py-1 font-display text-[10px] text-rose-200">🔒 LOCKED</div>}
+              {h.silenced && <div className="rounded-md border border-violet-300 bg-violet-950/80 px-2 py-1 font-display text-[10px] text-violet-200">🔇 SILENCED</div>}
             </div>
+            {h.mechName && cfg.mode !== 'tutorial' && <div className="mt-1 font-display text-[10px] text-amber-200/90">⚙ {h.mechName}</div>}
+            {h.party > 1 && <div className="mt-0.5 font-display text-[10px] text-cyan-200">⚔ PARTY · {h.party} VOIDWEAVERS</div>}
           </div>
 
           {/* top-right info */}
@@ -58,6 +68,17 @@ export default function GameView({
               <div className="font-display text-lg font-bold text-amber-300 drop-shadow">✧ {h.dust}</div>
               <div className="text-[11px] text-violet-300">Score {h.score}</div>
               {h.hazard && <div className="mt-1 font-display text-[10px] text-fuchsia-300">⚡ CHAOS: {h.hazard.toUpperCase()}</div>}
+              {h.rushTime !== null && <div className="mt-1 font-display text-sm text-rose-200">⏱ {Math.floor(h.rushTime / 60)}:{String(Math.floor(h.rushTime % 60)).padStart(2, '0')}</div>}
+            </div>
+          )}
+          {!isTut && !h.isClient && (
+            <div className="absolute right-4 top-[7.5rem] flex flex-col items-end">
+              <div className="flex items-baseline gap-2">
+                <div className={`font-display font-black leading-none drop-shadow-[0_0_14px_currentColor] ${h.style.idx >= 5 ? 'text-fuchsia-300 text-3xl glow-pulse px-2 rounded' : h.style.idx === 4 ? 'text-amber-300 text-5xl' : h.style.idx === 3 ? 'text-orange-300 text-5xl' : h.style.idx === 2 ? 'text-yellow-200 text-5xl' : h.style.idx === 1 ? 'text-cyan-200 text-5xl' : 'text-white/60 text-5xl'}`}>{h.style.letter}</div>
+                <div className="text-right text-[10px] leading-tight text-white/70">STYLE<br /><span className="text-amber-300">+{Math.round(h.style.bonus * 100)}% ✧</span></div>
+              </div>
+              <div className="mt-1 h-1.5 w-32 overflow-hidden rounded bg-white/10"><div className="h-full bg-gradient-to-r from-cyan-300 via-fuchsia-400 to-amber-300 transition-all" style={{ width: `${h.style.pct * 100}%` }} /></div>
+              <div className="mt-0.5 h-3 text-[9px] text-white/50">{h.style.label}</div>
             </div>
           )}
 
@@ -86,12 +107,6 @@ export default function GameView({
 
           {/* bottom center */}
           <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2">
-            {h.stance === 'S' && h.detWindow > 0 && (
-              <div className="glow-pulse w-64 rounded-md border border-amber-300/70 bg-black/70 px-2 py-1">
-                <div className="text-center font-display text-[10px] text-amber-200">HAWKING WINDOW — SWITCH TO MULTIPLICITY!</div>
-                <div className="mt-1 h-1.5 overflow-hidden rounded bg-white/10"><div className="h-full bg-amber-300" style={{ width: `${h.detWindow * 100}%` }} /></div>
-              </div>
-            )}
             <div className="pointer-events-auto flex items-center gap-3">
               <button onClick={() => eng()?.setStance('S')} className={`cursor-pointer rounded-lg border px-3 py-2 font-display text-[11px] ${h.stance === 'S' ? 'border-violet-300 bg-violet-800/80' : 'border-white/10 bg-black/60 text-white/60'}`}>1 · SINGULARITY</button>
               <button onClick={() => eng()?.setStance('M')} className={`cursor-pointer rounded-lg border px-3 py-2 font-display text-[11px] ${h.stance === 'M' ? 'border-cyan-200 bg-cyan-800/70' : 'border-white/10 bg-black/60 text-white/60'}`}>2 · MULTIPLICITY</button>
@@ -102,6 +117,16 @@ export default function GameView({
                 <div className="h-2 overflow-hidden rounded bg-white/10"><div className={`h-full ${h.dashOwned ? 'bg-cyan-300' : 'bg-white/20'}`} style={{ width: `${h.dashOwned ? h.dash * 100 : 0}%` }} /></div>
                 {!h.dashOwned && <div className="text-center text-white/40">buy in shop</div>}
               </div>
+              <div className="w-24">
+                <div className={`mb-0.5 text-center font-display ${h.tetherOn ? 'text-cyan-200' : 'text-white/70'}`}>🕸 TETHER (F)</div>
+                <div className="h-2 overflow-hidden rounded bg-white/10"><div className={`h-full ${h.tetherOn ? 'bg-white' : 'bg-cyan-300'}`} style={{ width: `${h.tether * 100}%` }} /></div>
+              </div>
+              {h.banishOwned && (
+                <div className="w-24">
+                  <div className="mb-0.5 text-center font-display text-white/70">❄ BANISH (E)</div>
+                  <div className="h-2 overflow-hidden rounded bg-white/10"><div className="h-full bg-sky-200" style={{ width: `${h.banish * 100}%` }} /></div>
+                </div>
+              )}
               <div className="w-44">
                 <div className={`mb-0.5 text-center font-display ${h.ultState === 'ready' ? 'text-amber-300' : 'text-white/70'}`}>
                   {h.ultState === 'locked' ? '🔒 SPIDER SLASH MAXILLA (R)' : h.ultState === 'disabled' ? '✖ R DISABLED (4★)' : h.ultState === 'ready' ? '⚡ PRESS R — SPIDER SLASH!' : 'SPIDER SLASH MAXILLA (R)'}
@@ -114,7 +139,7 @@ export default function GameView({
           </div>
 
           <div className="absolute bottom-3 right-4 hidden text-right text-[10px] leading-relaxed text-white/45 md:block">
-            WASD move · Q/E turn · J / Click attack<br />Space / Right-click stance · 1/2 pick stance<br />Shift dash · R ultimate · P pause
+            WASD move · Q/Z turn · J / Click attack<br />Space stance · 1/2 pick stance · F / Right-click web-tether<br />Shift dash · R ultimate{h.banishOwned ? ' · E banish' : ''} · P pause
           </div>
 
           {/* tutorial */}
@@ -141,6 +166,9 @@ export default function GameView({
             </div>
           )}
 
+          {h.down && (
+            <div className="absolute inset-x-0 top-1/3 text-center font-display text-4xl font-black text-rose-300 drop-shadow-[0_0_20px_#ff2e63]">YOU ARE DOWN<div className="mt-2 text-sm font-normal text-white/70">Your party fights on…</div></div>
+          )}
           {/* pause */}
           {h.paused && !demoShop && (
             <div className="pointer-events-auto absolute inset-0 flex items-center justify-center bg-black/70 backdrop-blur-sm">

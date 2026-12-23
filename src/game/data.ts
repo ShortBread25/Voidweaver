@@ -1,6 +1,11 @@
 export type Stance = 'S' | 'M';
-export type AttackType = 'ring' | 'aimed' | 'spiral' | 'charge' | 'slam' | 'summon' | 'pull' | 'rain';
+export type AttackType =
+  | 'crossbeam' | 'clockhands' | 'prismfan' | 'jetpair' | 'stringweb' | 'gravwells' | 'maelstrom' | 'meteors'
+  | 'thornburst' | 'lavalanes' | 'bonespears' | 'silence' | 'icewalls' | 'tidalwave' | 'shockslam' | 'rewind'
+  | 'mirrors' | 'sunforge' | 'satellites' | 'stardrain' | 'devour' | 'rift' | 'freezetime' | 'sealbreak';
 export type Shape = 'orb' | 'spikes' | 'eye' | 'ring' | 'maw' | 'tendrils' | 'shards' | 'crown' | 'spider';
+export type Entrance = 'rift' | 'beam' | 'slam' | 'unfurl';
+export type DeathKind = 'fracture' | 'implode' | 'shatter';
 
 export interface BossDef {
   id: string;
@@ -10,11 +15,15 @@ export interface BossDef {
   color2: string;
   hp: number; // multiplier on base boss hp
   speed: number;
-  size: number; // world radius
+  size: number; // world radius (hit-box). Visual model spans ~2x this.
   attacks: AttackType[];
-  shape: Shape;
+  shape: Shape; // only used for minion-style fallbacks
   arms: number;
   lock?: Stance; // used for 3-star restriction on tyrants
+  entrance: Entrance;
+  death: DeathKind;
+  lore: string;
+  key: string; // profile.stars key for Archive unlocks
 }
 
 export interface WorldDef {
@@ -26,6 +35,11 @@ export interface WorldDef {
   planet: string;
   boss: BossDef;
   lock: Stance;
+  chapter: 1 | 2;
+  mech: string;
+  mechName: string;
+  mechDesc: string;
+  thought: string;
 }
 
 export const STAR_INFO = [
@@ -35,52 +49,149 @@ export const STAR_INFO = [
   { star: 4, label: 'Collapse Crown', mult: 3, speed: 1.7, reward: 2.5, desc: '3.0x stats. Spider Slash Maxilla (R) disabled. Win the Golden Collapse Crown.' },
 ];
 
-const B = (b: BossDef) => b;
-
-export const WORLDS: WorldDef[] = [
-  { id: 1, name: 'Nebula Nursery', sub: 'Where baby stars scream', sky: ['#0b0220', '#2a0a4a'], accent: '#ff5fd2', planet: '#7a2cff', lock: 'M',
-    boss: B({ id: 'b1', name: 'Protostar Maw', title: 'The Unborn Sun', color: '#ff7ad9', color2: '#6a0f5a', hp: 1, speed: 3, size: 4.2, attacks: ['aimed', 'ring', 'slam'], shape: 'maw', arms: 8 }) },
-  { id: 2, name: 'Asteroid Graveyard', sub: 'Rock remembers', sky: ['#08090f', '#1d2433'], accent: '#9fb4d9', planet: '#59627a', lock: 'S',
-    boss: B({ id: 'b2', name: 'Rockjaw Colossus', title: 'Warden of Wrecks', color: '#b8c6e6', color2: '#2a3350', hp: 1.1, speed: 3.4, size: 4.6, attacks: ['charge', 'rain', 'aimed'], shape: 'shards', arms: 7 }) },
-  { id: 3, name: 'Pulsar Reef', sub: 'The lighthouse that bites', sky: ['#001a2b', '#003b5c'], accent: '#37e6ff', planet: '#0b7fa8', lock: 'M',
-    boss: B({ id: 'b3', name: 'Pulsar Leviathan', title: 'Beacon of Teeth', color: '#52f0ff', color2: '#05364a', hp: 1.15, speed: 3, size: 4.6, attacks: ['spiral', 'ring', 'charge'], shape: 'ring', arms: 3 }) },
-  { id: 4, name: 'Prism Quasar', sub: 'Light with a grudge', sky: ['#10042a', '#3a0f5a'], accent: '#ffd23f', planet: '#d98b00', lock: 'S',
-    boss: B({ id: 'b4', name: 'Prism Warden', title: 'Seven-Colour Judge', color: '#ffe27a', color2: '#5a3a00', hp: 1.2, speed: 3.2, size: 4.4, attacks: ['aimed', 'spiral', 'slam', 'summon'], shape: 'crown', arms: 7 }) },
-  { id: 5, name: 'Dead Sun Foundry', sub: 'Forge of final embers', sky: ['#1a0500', '#4a1200'], accent: '#ff7a1a', planet: '#a82a00', lock: 'M',
-    boss: B({ id: 'b5', name: 'Ember Regent', title: 'Last Flame Standing', color: '#ff9a3c', color2: '#5a1400', hp: 1.3, speed: 3.6, size: 4.8, attacks: ['rain', 'ring', 'charge', 'slam'], shape: 'spikes', arms: 12 }) },
-  { id: 6, name: 'Lensing Labyrinth', sub: 'Space bends, so do you', sky: ['#02080f', '#0a1f3a'], accent: '#6aa6ff', planet: '#2e56a8', lock: 'S',
-    boss: B({ id: 'b6', name: 'The Lensing Eye', title: 'It Sees Every Path', color: '#8fbaff', color2: '#0a2252', hp: 1.35, speed: 2.8, size: 4.6, attacks: ['pull', 'aimed', 'spiral', 'rain'], shape: 'eye', arms: 1 }) },
-  { id: 7, name: 'Cryo Comet Belt', sub: 'Absolute-zero lullabies', sky: ['#041622', '#0d3b52'], accent: '#bff4ff', planet: '#6fb8cc', lock: 'M',
-    boss: B({ id: 'b7', name: 'Frostfang Comet', title: 'Tail of Ten Winters', color: '#d6fbff', color2: '#0b4058', hp: 1.45, speed: 4.2, size: 4.4, attacks: ['charge', 'ring', 'aimed', 'rain'], shape: 'tendrils', arms: 6 }) },
-  { id: 8, name: 'Neutron Ocean', sub: 'A sea a teaspoon weighs a mountain', sky: ['#020b1c', '#06335a'], accent: '#2f8bff', planet: '#1457b8', lock: 'S',
-    boss: B({ id: 'b8', name: 'Tidal Neutron', title: 'Drowner of Light', color: '#5aa4ff', color2: '#06224a', hp: 1.55, speed: 3.4, size: 5, attacks: ['pull', 'slam', 'ring', 'summon'], shape: 'orb', arms: 4 }) },
-  { id: 9, name: 'Dark Matter Garden', sub: 'Invisible roses, visible thorns', sky: ['#0b1405', '#1a3a0f'], accent: '#8dff5a', planet: '#3b8a1e', lock: 'M',
-    boss: B({ id: 'b9', name: 'Thorn Empress', title: 'Gardener of Nothing', color: '#a6ff7a', color2: '#143a08', hp: 1.65, speed: 3.4, size: 4.8, attacks: ['spiral', 'rain', 'summon', 'aimed'], shape: 'tendrils', arms: 9 }) },
-  { id: 10, name: 'Time-Split Rift', sub: 'Yesterday is hunting you', sky: ['#140a1f', '#2e1750'], accent: '#ffb347', planet: '#8a4fd6', lock: 'S',
-    boss: B({ id: 'b10', name: 'Chrono Reaper', title: 'Harvester of Hours', color: '#ffc46b', color2: '#3a1c5e', hp: 1.8, speed: 4, size: 4.8, attacks: ['charge', 'spiral', 'slam', 'pull', 'ring'], shape: 'crown', arms: 12 }) },
-  { id: 11, name: 'Antimatter Wastes', sub: 'Everything here is the opposite of you', sky: ['#1a0010', '#3d0030'], accent: '#ff2e63', planet: '#b0123f', lock: 'M',
-    boss: B({ id: 'b11', name: 'Anti-Spider Prime', title: 'Your Reflection, Reversed', color: '#ff5c86', color2: '#4a0020', hp: 2, speed: 4.4, size: 4.6, attacks: ['aimed', 'charge', 'rain', 'ring', 'pull'], shape: 'spider', arms: 8 }) },
-  { id: 12, name: 'Edge of Everything', sub: 'The final horizon', sky: ['#000000', '#16161f'], accent: '#ffffff', planet: '#666677', lock: 'S',
-    boss: B({ id: 'b12', name: 'The Last Star-Eater', title: 'Hunger Beyond Hunger', color: '#ffffff', color2: '#22222e', hp: 2.3, speed: 3.8, size: 5.6, attacks: ['ring', 'spiral', 'slam', 'charge', 'rain', 'pull', 'summon'], shape: 'maw', arms: 14 }) },
-];
-
-export const GREY_SPIDER: BossDef = {
-  id: 'grey', name: 'The Grey Hole Spider', title: 'Neither Light Nor Dark', color: '#c7c9d1', color2: '#33343b', hp: 2.4, speed: 4.6, size: 4.8,
-  attacks: ['pull', 'aimed', 'ring', 'charge', 'slam', 'spiral', 'rain'], shape: 'spider', arms: 8,
+export const ATTACK_INFO: Record<AttackType, { name: string; desc: string; dur: number }> = {
+  crossbeam: { name: 'Cross-Beam Sweep', desc: 'Four telegraphed laser beams rotate from the boss like a ticking compass.', dur: 4.2 },
+  clockhands: { name: 'Clock Hands', desc: 'Two huge beams sweep at different speeds — find the gap between the hours.', dur: 4.4 },
+  prismfan: { name: 'Prism Fan', desc: 'A fan of coloured lances sweeps an arc across the arena.', dur: 3.8 },
+  jetpair: { name: 'Polar Jets', desc: 'Two thick opposing jets rotate and pulse.', dur: 4.2 },
+  stringweb: { name: 'String Web', desc: 'A web of thin, slow, razor beams that rotates around the boss.', dur: 4.6 },
+  gravwells: { name: 'Gravity Wells', desc: 'Three wells open and expand, dragging you into their crushing cores.', dur: 3.8 },
+  maelstrom: { name: 'Maelstrom', desc: 'A colossal vortex at the boss drags you inward — fight the current.', dur: 3.6 },
+  meteors: { name: 'Meteor Barrage', desc: 'Telegraphed impact circles; meteors streak down from the sky in waves.', dur: 3.8 },
+  thornburst: { name: 'Thorn Burst', desc: 'Thorns erupt in an expanding ring — slip through the gaps.', dur: 3.4 },
+  lavalanes: { name: 'Lava Lanes', desc: 'Lanes of the floor ignite one after another across the arena.', dur: 3.8 },
+  bonespears: { name: 'Bone Spears', desc: 'A chain of spears erupts along the ground toward you.', dur: 3.0 },
+  silence: { name: 'Field of Silence', desc: 'Silence fields detonate beneath you — caught inside, your weapons go mute.', dur: 3.2 },
+  icewalls: { name: 'Crystal Ice Walls', desc: 'Crystalline walls rise from the grid, blocking shots and cutting off escape.', dur: 3.6 },
+  tidalwave: { name: 'Tidal Wall', desc: 'A towering wall sweeps across the arena with one safe gap.', dur: 4.2 },
+  shockslam: { name: 'Grid Shockwaves', desc: 'Slams send rings across the spacetime grid — Phase-Dash through them.', dur: 3.6 },
+  rewind: { name: 'Rewind Pulse', desc: 'A time pulse expands; if it touches you, you are yanked back two seconds.', dur: 3.2 },
+  mirrors: { name: 'Mirror Clones', desc: 'Mirror clones orbit the boss, then dash along your position.', dur: 4.0 },
+  sunforge: { name: 'Sun Forge', desc: 'Slow molten suns drift out and burst into rings of fragments.', dur: 3.8 },
+  satellites: { name: 'Orbiting Blades', desc: 'Blades circle the boss, then are flung outward.', dur: 4.0 },
+  stardrain: { name: 'Star-Drain Beam', desc: 'A tracking beam that drains Stardust and health — break line of sight.', dur: 3.6 },
+  devour: { name: 'Devouring Cone', desc: 'A wide maw cone inhales, then chomps.', dur: 3.0 },
+  rift: { name: 'Rift Tears', desc: 'Reality tears along telegraphed lines, then slashes open.', dur: 3.4 },
+  freezetime: { name: 'FREEZE TIME', desc: 'Time halts. Singularities align. Time resumes — and they fire.', dur: 4.2 },
+  sealbreak: { name: 'Seal Break', desc: 'Seals shatter, releasing growing fans of light. More seals break as it weakens.', dur: 4.4 },
 };
 
-export const TYRANTS: BossDef[] = [
-  { id: 't1', name: 'Zhar-Kul', title: 'Tyrant of Hunger', color: '#ff4d4d', color2: '#3a0000', hp: 2.6, speed: 4, size: 6, attacks: ['charge', 'slam', 'ring', 'summon'], shape: 'maw', arms: 10, lock: 'S' },
-  { id: 't2', name: 'Ophelia Nox', title: 'Tyrant of Silence', color: '#b58cff', color2: '#1a0a3a', hp: 2.7, speed: 4.2, size: 5.6, attacks: ['spiral', 'aimed', 'rain', 'pull'], shape: 'eye', arms: 1, lock: 'M' },
-  { id: 't3', name: 'Kraxis Prime', title: 'Tyrant of Iron Suns', color: '#ffb02e', color2: '#3a2000', hp: 2.8, speed: 3.6, size: 6.2, attacks: ['ring', 'rain', 'slam', 'charge'], shape: 'spikes', arms: 14, lock: 'S' },
-  { id: 't4', name: 'The Pale Regent', title: 'Tyrant of Bones', color: '#f2efe2', color2: '#2a2a26', hp: 2.9, speed: 4.4, size: 5.8, attacks: ['aimed', 'charge', 'summon', 'spiral'], shape: 'crown', arms: 9, lock: 'M' },
-  { id: 't5', name: 'Malgorath', title: 'Tyrant of Unravelling', color: '#3dffb0', color2: '#032a1c', hp: 3, speed: 4.6, size: 6, attacks: ['pull', 'ring', 'spiral', 'slam', 'rain'], shape: 'tendrils', arms: 10, lock: 'S' },
-  { id: 't6', name: 'Sythe-Ixion', title: 'Tyrant of Strings', color: '#ff6ad5', color2: '#3a0030', hp: 3.1, speed: 4.8, size: 5.6, attacks: ['spiral', 'aimed', 'charge', 'rain'], shape: 'ring', arms: 4, lock: 'M' },
-  { id: 't7', name: 'Umbra Vast', title: 'Tyrant of Tides', color: '#4aa8ff', color2: '#001a3a', hp: 3.2, speed: 4, size: 6.6, attacks: ['pull', 'slam', 'ring', 'summon', 'rain'], shape: 'orb', arms: 6, lock: 'S' },
-  { id: 't8', name: 'Helix Omega', title: 'Tyrant of Clocks', color: '#ffe14a', color2: '#3a3000', hp: 3.4, speed: 5, size: 6, attacks: ['charge', 'spiral', 'ring', 'pull', 'slam'], shape: 'shards', arms: 12, lock: 'M' },
-  { id: 't9', name: 'NIHIL', title: 'The Ninth Tyrant', color: '#ffffff', color2: '#000000', hp: 4, speed: 5, size: 7, attacks: ['ring', 'spiral', 'slam', 'charge', 'rain', 'pull', 'summon', 'aimed'], shape: 'spider', arms: 8, lock: 'S' },
+const bd = (
+  id: string, key: string, name: string, title: string, color: string, color2: string, hp: number, speed: number, size: number,
+  attacks: AttackType[], entrance: Entrance, death: DeathKind, lore: string, lock?: Stance,
+): BossDef => ({ id, key, name, title, color, color2, hp, speed, size, attacks, shape: 'orb', arms: 8, entrance, death, lore, lock });
+
+type W = [string, string, string, string, string, string, Stance, string, string, string, string];
+const wd = (id: number, w: W, boss: BossDef): WorldDef => ({
+  id, name: w[0], sub: w[1], sky: [w[2], w[3]], accent: w[4], planet: w[5], lock: w[6], chapter: id <= 12 ? 1 : 2,
+  mech: w[7], mechName: w[8], mechDesc: w[9], thought: w[10], boss,
+});
+
+export const WORLDS: WorldDef[] = [
+  wd(1, ['Nebula Nursery', 'Where baby stars scream', '#0b0220', '#2a0a4a', '#ff5fd2', '#7a2cff', 'M', 'nebula', 'Igniting Plasma Clouds', 'Plasma clouds drift and charge. Fire a shot through one — or wait — and it ignites, burning everything inside.', 'A newborn star hums a note I almost remember. Is that you, little twin?'],
+    bd('b1', 'w1', 'Protostar Maw', 'The Unborn Sun', '#ff7ad9', '#6a0f5a', 1, 3, 5.2, ['devour', 'gravwells', 'meteors'], 'rift', 'implode', 'A star that was never allowed to finish being born. It eats everything that reminds it of light.')),
+  wd(2, ['Asteroid Graveyard', 'Rock remembers', '#08090f', '#1d2433', '#9fb4d9', '#59627a', 'S', 'hulls', 'Drifting Hulls', 'Wrecked hulls drift across the field. Singularity drags them to you — smash them into enemies, or tether and orbit them.', 'The wrecks are cold, but the dust still carries her scent.'],
+    bd('b2', 'w2', 'Rockjaw Colossus', 'Warden of Wrecks', '#b8c6e6', '#2a3350', 1.1, 3.4, 5.4, ['satellites', 'shockslam', 'meteors'], 'slam', 'fracture', 'Built from every ship that ever tried to cross. It remembers each captain by taste.')),
+  wd(3, ['Pulsar Reef', 'The lighthouse that bites', '#001a2b', '#003b5c', '#37e6ff', '#0b7fa8', 'M', 'pulsar', 'Sweeping Lighthouse Beams', 'Pulsar lighthouses sweep the reef with lethal beams. Time your crossings — beams also burn enemies.', 'A lighthouse that points at nothing. She would have laughed at that.'],
+    bd('b3', 'w3', 'Pulsar Leviathan', 'Beacon of Teeth', '#52f0ff', '#05364a', 1.15, 3, 5.6, ['jetpair', 'shockslam', 'prismfan'], 'beam', 'shatter', 'A drowned whale of bone whose spine is a lantern. Ships follow its light. Ships do not leave.')),
+  wd(4, ['Prism Quasar', 'Light with a grudge', '#10042a', '#3a0f5a', '#ffd23f', '#d98b00', 'S', 'prism', 'Laser-Refracting Crystals', 'Crystals refract every shot into a triple fan — and fire their own telegraphed laser lines.', 'Every colour is a piece of her. I can almost sort them.'],
+    bd('b4', 'w4', 'Prism Warden', 'Seven-Colour Judge', '#ffe27a', '#5a3a00', 1.2, 3.2, 5.4, ['prismfan', 'mirrors', 'crossbeam'], 'beam', 'shatter', 'It weighs every sin in seven colours and sentences in all of them at once.')),
+  wd(5, ['Dead Sun Foundry', 'Forge of final embers', '#1a0500', '#4a1200', '#ff7a1a', '#a82a00', 'M', 'foundry', 'Erupting Lava Vents', 'Vents glow, then erupt in fountains. Eruptions scorch enemies and you alike.', 'Dead suns forge nothing but regret. Her signal is cooler here, but closer.'],
+    bd('b5', 'w5', 'Ember Regent', 'Last Flame Standing', '#ff9a3c', '#5a1400', 1.3, 3.6, 5.8, ['lavalanes', 'sunforge', 'meteors'], 'slam', 'fracture', 'The last flame of a dead sun, crowned by its own embers, who insists the sun is not dead.')),
+  wd(6, ['Lensing Labyrinth', 'Space bends, so do you', '#02080f', '#0a1f3a', '#6aa6ff', '#2e56a8', 'S', 'lens', 'Gravity-Bending Lenses', 'Gravity lenses bend every projectile — yours and theirs — around their rims. Curve shots around cover.', 'Space bends around me. Somewhere past the bend, she bends back.'],
+    bd('b6', 'w6', 'The Lensing Eye', 'It Sees Every Path', '#8fbaff', '#0a2252', 1.35, 2.8, 5.6, ['gravwells', 'stardrain', 'rift'], 'rift', 'implode', 'An eye that has already watched this fight end a thousand times, and is bored of your version.')),
+  wd(7, ['Cryo Comet Belt', 'Absolute-zero lullabies', '#041622', '#0d3b52', '#bff4ff', '#6fb8cc', 'M', 'cryo', 'Frost Trails', 'Comets streak across the belt leaving frost strips that slow anything inside.', 'Frost on my legs. Even the cold sings her name.'],
+    bd('b7', 'w7', 'Frostfang Comet', 'Tail of Ten Winters', '#d6fbff', '#0b4058', 1.45, 4.2, 5.4, ['icewalls', 'meteors', 'shockslam'], 'slam', 'shatter', 'A comet with teeth. Every winter that ever fell on a world came from its tail.')),
+  wd(8, ['Neutron Ocean', 'A sea a teaspoon weighs a mountain', '#020b1c', '#06335a', '#2f8bff', '#1457b8', 'S', 'tide', 'Gravity Tides', 'Colossal tides shove everything in one direction, then the other. Ride them — or be pinned to the rim.', 'A sea that weighs more than suns. Even here, I feel her tug.'],
+    bd('b8', 'w8', 'Tidal Neutron', 'Drowner of Light', '#5aa4ff', '#06224a', 1.55, 3.4, 6, ['tidalwave', 'maelstrom', 'gravwells'], 'unfurl', 'implode', 'A drowned star so dense that light sinks in it and gets confused about which way is up.')),
+  wd(9, ['Dark Matter Garden', 'Invisible roses, visible thorns', '#0b1405', '#1a3a0f', '#8dff5a', '#3b8a1e', 'M', 'thorns', 'Hidden Void-Thorns', 'Invisible void-thorns hide in the grass. Singularity and proximity reveal them. Enemies walk into them too.', 'Roses I cannot see. But I can smell what she planted.'],
+    bd('b9', 'w9', 'Thorn Empress', 'Gardener of Nothing', '#a6ff7a', '#143a08', 1.65, 3.4, 5.8, ['thornburst', 'bonespears', 'stringweb'], 'unfurl', 'fracture', 'She tends a garden of things that are not there, and punishes those who step on them.')),
+  wd(10, ['Time-Split Rift', 'Yesterday is hunting you', '#140a1f', '#2e1750', '#ffb347', '#8a4fd6', 'S', 'rewind', 'Rewind Zones', 'Rewind zones pulse every few seconds, yanking anything inside back two seconds in time.', 'Yesterday I was closer. Time can be asked to give that back.'],
+    bd('b10', 'w10', 'Chrono Reaper', 'Harvester of Hours', '#ffc46b', '#3a1c5e', 1.8, 4, 6, ['clockhands', 'rewind', 'rift'], 'rift', 'fracture', 'A reaper whose scythe cuts hours, not lives. It has been collecting yours since the moment you were born.')),
+  wd(11, ['Antimatter Wastes', 'Everything here is the opposite of you', '#1a0010', '#3d0030', '#ff2e63', '#b0123f', 'M', 'polarity', 'Polarity-Flip Fields', 'Polarity fields flip projectile direction. Inside one, your Singularity repels and enemy shots return to sender.', 'Everything here is my opposite. Perhaps that is what she was to me.'],
+    bd('b11', 'w11', 'Anti-Spider Prime', 'Your Reflection, Reversed', '#ff5c86', '#4a0020', 2, 4.4, 6, ['mirrors', 'crossbeam', 'gravwells'], 'rift', 'shatter', 'Not your twin — your negative. It wants to be the spider the universe had room for.')),
+  wd(12, ['Edge of Everything', 'The final horizon', '#000000', '#16161f', '#ffffff', '#666677', 'S', 'edge', 'Crumbling Edge', 'The rim of reality crumbles inward in pulses. Standing in the nothing burns.', 'The edge. I need an equal to breach it. I need you. Where are you?'],
+    bd('b12', 'w12', 'The Last Star-Eater', 'Hunger Beyond Hunger', '#ffffff', '#22222e', 2.3, 3.8, 6.4, ['stardrain', 'maelstrom', 'devour'], 'beam', 'implode', 'The thing that waits at the end of everything, because that is where the food runs out.')),
+  // ---------------- Chapter 2 : Beyond the Multiverse
+  wd(13, ['Shatterglass Reach', 'A sea of broken skies', '#050b1a', '#1a2c52', '#9fe8ff', '#4a7fb8', 'M', 'windmill', 'Rotating Glass Blades', 'Giant glass blades spin around fixed hubs. They cut everything — and can be tethered for slingshots.', 'Beyond the multiverse, the sky is only glass. Her light shines through every crack.'],
+    bd('b13', 'w13', 'Shardwing Archangel', 'Seraph of Broken Skies', '#bff4ff', '#1a4a6a', 2.4, 3.8, 6.2, ['rift', 'prismfan', 'meteors'], 'unfurl', 'shatter', 'An angel carved from a mirror that fell upward. Every feather is a witness to a different ending.')),
+  wd(14, ['Magnetar Cathedral', 'Prayers pull both ways', '#12041a', '#38105a', '#e06bff', '#8a2ab8', 'S', 'magnet', 'Reversing Magnetic Poles', 'Two magnetic poles alternately attract and repel every body and projectile. Anchor yourself to ride the flux.', 'Two poles, pulling and pushing. A signal, flickering between two voices.'],
+    bd('b14', 'w14', 'Magnetar Hierophant', 'Priest of the Dipole', '#f09bff', '#3a0a5a', 2.5, 3.6, 6.4, ['jetpair', 'maelstrom', 'satellites'], 'beam', 'implode', 'A neutron star that learned to pray. Its sermons are field lines and its congregation is iron.')),
+  wd(15, ['Wormhole Bazaar', 'Everything has a price', '#1a1204', '#4a3208', '#ffd27a', '#b87a1a', 'M', 'portal', 'Paired Wormhole Portals', 'Portals teleport you, enemies and shots to their twin. Ambush through them.', 'The merchants sell lost things. I asked the price of a twin. They laughed.'],
+    bd('b15', 'w15', 'The Wormhole Broker', 'Dealer in Distances', '#ffd27a', '#4a2a00', 2.6, 3.8, 6.2, ['rift', 'mirrors', 'gravwells'], 'rift', 'implode', 'It sells shortcuts. The fine print says all roads lead back to its table.')),
+  wd(16, ['Supernova Orchard', 'Harvest of stars', '#1a0a02', '#4a1a08', '#ff9a5f', '#c0501a', 'S', 'fruit', 'Ripening Star-Fruit', 'Star-fruit ripens, glows, then bursts. Burst chains hurt enemies — and you, if you linger.', 'Stars ripen like fruit here. She was always the sweetest one.'],
+    bd('b16', 'w16', 'Nova Orchardist', 'Tender of Dying Stars', '#ffb47a', '#4a1a00', 2.6, 3.4, 6.6, ['sunforge', 'thornburst', 'meteors'], 'unfurl', 'fracture', 'It plants dying stars like seeds and waters them with whatever is nearby.')),
+  wd(17, ['Event Horizon Casino', 'The house always collapses', '#14041a', '#3a0a3a', '#ff4fc8', '#a01a7a', 'M', 'roulette', 'Roulette Zones', 'Spinning roulette zones apply a random effect: haste, heal, damage-up — or a curse.', 'All in. I bet everything that she is waiting at the end.'],
+    bd('b17', 'w17', 'The Croupier of Collapse', 'Dealer of Last Hands', '#ff6ad5', '#3a0a30', 2.7, 4, 6.2, ['silence', 'mirrors', 'sunforge'], 'slam', 'shatter', 'It deals one hand per universe. You are the card it has been saving.')),
+  wd(18, ['Eclipse Citadel', 'Light has a curfew', '#030308', '#140a28', '#c0a0ff', '#4a2a8a', 'S', 'eclipse', 'Solar Flares & Shadow Pillars', 'Periodic solar flares scorch the arena. Pillars cast shadows: hide behind them.', 'Shade is the only mercy here. Hide, hunt, listen for her.'],
+    bd('b18', 'w18', 'Eclipse Sovereign', 'The Moon That Ate The Sun', '#e8d8ff', '#1a0a3a', 2.8, 3.6, 6.8, ['stardrain', 'crossbeam', 'shockslam'], 'beam', 'implode', 'It stands exactly between every sun and every world, and is very proud of its timing.')),
+  wd(19, ['Zero-Point Glacier', 'Friction is a memory', '#04121c', '#0a3a52', '#9fffee', '#2a8a9a', 'M', 'iceslick', 'Black Ice Slicks', 'Black ice patches remove all friction. Momentum is everything — slide, orbit, and strike.', 'Nothing to hold, nothing to stop me. I slide toward her signal.'],
+    bd('b19', 'w19', 'The Glacial Behemoth', 'Mountain That Remembers Snow', '#c8fff6', '#0a3a4a', 2.9, 3, 7, ['icewalls', 'shockslam', 'tidalwave'], 'slam', 'fracture', 'A glacier that decided to walk. Nothing has convinced it to stop.')),
+  wd(20, ['Cosmic String Loom', 'Threads of the first dawn', '#0a0414', '#241048', '#ff9aff', '#8a3ab8', 'S', 'strings', 'Sliding Cosmic Strings', 'Cosmic strings slide across the arena in parallel sheets. Pass through the gaps.', 'Strings across the sky. My own web was borrowed from this loom.'],
+    bd('b20', 'w20', 'The Cosmic Loom-Lord', 'Weaver Before Weavers', '#ffb0ff', '#2a0a4a', 3, 3.6, 6.8, ['stringweb', 'rift', 'bonespears'], 'unfurl', 'fracture', 'The first weaver. The Voidweaver learned silk from watching its hands, and has not forgiven it.')),
+  wd(21, ['Quasar Jetway', 'Highway of light', '#02041a', '#0a1a5a', '#6aa6ff', '#2a56e8', 'M', 'jets', 'Alternating Quasar Jets', 'Two polar jets fire in alternating telegraphed lines across the arena.', 'Jets of light shoot across the void like roads. She went down one of them.'],
+    bd('b21', 'w21', 'Quasar Emperor', 'Throne of Pure Radiance', '#9fc8ff', '#0a1a6a', 3.1, 3.8, 7, ['jetpair', 'prismfan', 'stardrain'], 'beam', 'implode', 'A galaxy-core crowned in light, who rules from the middle of everything and cannot be looked at.')),
+  wd(22, ['Heat Death Garden', 'The last bloom', '#100a06', '#2a1c10', '#ffd9a0', '#8a6a3a', 'S', 'decay', 'Decaying Sectors', 'Sectors of the floor decay into void, one after another. Pick your footing.', 'Entropy blooms. I cannot let her fragments decay before I find them.'],
+    bd('b22', 'w22', 'The Entropy Revenant', 'Skeleton of the Last Second', '#ffe8c0', '#2a1c0a', 3.2, 3.6, 6.8, ['bonespears', 'rewind', 'silence'], 'rift', 'shatter', 'What is left when everything else has finished. It remains, politely, to see you out.')),
+  wd(23, ['Chrono Lattice', 'The slow lane', '#06101a', '#103a5a', '#7affe0', '#1a8a7a', 'M', 'dilation', 'Time-Dilation Bubbles', 'Bubbles slow everything inside — you, enemies, and shots. Trade speed for precision.', 'Time grows thick. Every second near her is worth a century.'],
+    bd('b23', 'w23', 'Clockwork Titan Aeon', 'Mainspring of the Multiverse', '#7affe0', '#0a3a3a', 3.3, 3.4, 7.2, ['clockhands', 'rewind', 'shockslam'], 'slam', 'fracture', 'The mainspring of everything, wound by no one. It would very much like you to stop interrupting.')),
+  wd(24, ['Cradle of the Constellation', 'Where the pieces wait', '#02020a', '#1a0a3a', '#ffffff', '#b36bff', 'S', 'constellation', 'Rotating Constellation Lasers', 'Star nodes are linked by rotating laser lines that sweep the entire cradle.', 'The shards are all here. I can hear her. One last breath to hold.'],
+    bd('b24', 'w24', 'Constellation Colossus', 'Guardian of the Broken Sky', '#ffffff', '#2a1a5a', 3.4, 3.8, 7.4, ['stringweb', 'gravwells', 'stardrain', 'crossbeam'], 'unfurl', 'shatter', 'It is the shape her shattering left behind: a giant made of her missing light.')),
 ];
 
+export const GREY_SPIDER: BossDef = bd('grey', 'grey', 'The Grey Hole Spider', 'Neither Light Nor Dark', '#c7c9d1', '#33343b', 2.4, 4.6, 7.4,
+  ['maelstrom', 'rewind', 'prismfan'], 'rift', 'implode', 'Half black hole, half white hole, entirely uninterested in picking a side.');
+
+export const FROST_SPIDER: BossDef = bd('frost', 'frost', 'Spider of Everfrost', 'Queen of Absolute Zero', '#aef0ff', '#0a2a4a', 3.6, 4.2, 7.6,
+  ['icewalls', 'meteors', 'stringweb'], 'unfurl', 'shatter', 'A spider that wove the first winter. Her web is glass; her silence is the sound of stopped time.');
+
+export const RELEASER: BossDef = bd('release', 'release', 'The Releaser (1% Power)', 'Seal-Bearer of the Edge', '#fff4c8', '#3a2a00', 5, 4, 8.4,
+  ['sealbreak', 'shockslam', 'rift', 'crossbeam'], 'beam', 'fracture', 'This is only one percent of it. Ninety-nine seals still hold. The Voidweaver feels the edge listening.');
+
+export const TYRANTS: BossDef[] = [
+  bd('t1', 't1', 'Zhar-Kul', 'Tyrant of Hunger', '#ff4d4d', '#3a0000', 2.6, 4, 7.4, ['devour', 'shockslam', 'maelstrom'], 'slam', 'implode', 'A stomach that grew a mind to find more things to put in it.', 'S'),
+  bd('t2', 't2', 'Ophelia Nox', 'Tyrant of Silence', '#b58cff', '#1a0a3a', 2.7, 4.2, 7, ['silence', 'stardrain', 'gravwells'], 'rift', 'fracture', 'She hushed her own world so completely it forgot to exist.', 'M'),
+  bd('t3', 't3', 'Kraxis Prime', 'Tyrant of Iron Suns', '#ffb02e', '#3a2000', 2.8, 3.6, 7.6, ['sunforge', 'lavalanes', 'crossbeam'], 'slam', 'fracture', 'A foundry that lit itself and cannot be turned off.', 'S'),
+  bd('t4', 't4', 'The Pale Regent', 'Tyrant of Bones', '#f2efe2', '#2a2a26', 2.9, 4.4, 7.2, ['bonespears', 'satellites', 'shockslam'], 'unfurl', 'shatter', 'A king who outlived his kingdom, his flesh, and his welcome.', 'M'),
+  bd('t5', 't5', 'Malgorath', 'Tyrant of Unravelling', '#3dffb0', '#032a1c', 3, 4.6, 7.4, ['stringweb', 'maelstrom', 'thornburst'], 'unfurl', 'implode', 'Pull one thread of Malgorath and a universe comes apart. Several already have.', 'S'),
+  bd('t6', 't6', 'Sythe-Ixion', 'Tyrant of Strings', '#ff6ad5', '#3a0030', 3.1, 4.8, 7, ['stringweb', 'mirrors', 'prismfan'], 'unfurl', 'fracture', 'He believes everything is a puppet. Including you. Especially you.', 'M'),
+  bd('t7', 't7', 'Umbra Vast', 'Tyrant of Tides', '#4aa8ff', '#001a3a', 3.2, 4, 8, ['tidalwave', 'gravwells', 'meteors'], 'slam', 'implode', 'A wave that has been breaking for a billion years and is not finished.', 'S'),
+  bd('t8', 't8', 'Helix Omega', 'Tyrant of Clocks', '#ffe14a', '#3a3000', 3.4, 5, 7.4, ['clockhands', 'rewind', 'satellites'], 'rift', 'shatter', 'A double-helix of clocks — every one set to a different last second.', 'M'),
+  bd('t9', 't9', 'NIHIL', 'The Ninth Tyrant', '#ffffff', '#000000', 4, 5, 8.2, ['rift', 'stardrain', 'silence', 'crossbeam'], 'rift', 'implode', 'A spider-shaped absence. It is not a thing; it is where a thing was.', 'S'),
+];
+
+export const ENTITY: BossDef = bd('t10', 't10', 'Singularity Arachnid', 'ENTITY 001', '#b36bff', '#08c8ff', 5, 5, 8.6,
+  ['freezetime', 'satellites', 'jetpair', 'gravwells'], 'unfurl', 'implode', 'One hundred and forty-one singularities in the shape of the first spider. It was here before the First Singularity broke. Perhaps it caused it.', 'S');
+
+/** Everything the Astral Archive can list, in display order. */
+export const ARCHIVE: { group: string; def: BossDef; world?: number }[] = [
+  ...WORLDS.map((w, i) => ({ group: w.chapter === 1 ? 'Chapter 1 · Worlds' : 'Chapter 2 · Beyond the Multiverse', def: w.boss, world: i })),
+  ...TYRANTS.map((d) => ({ group: 'Menu Tyrants', def: d })),
+  { group: 'Menu Tyrants', def: ENTITY },
+  { group: 'Endings', def: GREY_SPIDER },
+  { group: 'Endings', def: FROST_SPIDER },
+  { group: 'Endings', def: RELEASER },
+];
+
+export const ALL_DEFS: BossDef[] = ARCHIVE.map((a) => a.def);
+
+// -------------------------------------------------------------------- lore
+export const PROLOGUE = [
+  'Before the First Singularity broke, there were two.',
+  'A pair of primordial spiders, woven from the same black hole. One thread. Two hearts.',
+  'Then the First Singularity shattered, and the cosmos tore into twenty-four collapsing realities.',
+  'Her essence scattered across them — a constellation of shards, each one still singing.',
+  'You are the Voidweaver. You hop between dying worlds, following her signal as it grows louder.',
+  'At the Edge of Everything waits a wall no single weaver can breach. You need an equal. You need her.',
+  'Weave on, Voidweaver. The Shattered Constellation is calling.',
+];
+
+export const ENDING_LINES = {
+  frost: 'Everfrost falls silent. In her stilled web you see a reflection — not your twin, but a path toward her.',
+  release: 'The Releaser dims to a whisper: "One percent was a kindness." Beyond it, the Edge of Everything hums your name.',
+};
+
+// -------------------------------------------------------------------- shops
 export interface ShopItem {
   id: string;
   name: string;
@@ -97,16 +208,50 @@ export const SHOP: ShopItem[] = [
   { id: 'crush', name: 'Gravity Crush', icon: '◉', desc: 'Singularity crush damage +22% per level.', max: 6, base: 90 },
   { id: 'horizon', name: 'Event Horizon Reach', icon: '◎', desc: 'Singularity pull radius +2.5 per level.', max: 5, base: 80 },
   { id: 'nova', name: 'Nova Barrage', icon: '✦', desc: 'Multiplicity projectile damage +16% and faster fire per level.', max: 6, base: 90 },
-  { id: 'hawking', name: 'Hawking Amplifier', icon: '☄', desc: 'Hawking Detonation damage +25% and wider shockwave per level.', max: 5, base: 110 },
   { id: 'plating', name: 'Horizon Plating', icon: '⛨', desc: '+20 max health per level.', max: 6, base: 70 },
   { id: 'legs', name: 'Warp Legs', icon: '⋔', desc: '+7% movement speed per level.', max: 5, base: 70 },
   { id: 'siphon', name: 'Stardust Siphon', icon: '✧', desc: '+10% stardust and wider auto-collect per level.', max: 5, base: 80 },
   { id: 'chrono', name: 'Chrono Weave', icon: '⌛', desc: '-6% to all cooldowns per level.', max: 5, base: 120 },
+  { id: 'silk', name: 'Cosmic Silk', icon: '🕸', desc: 'Web-Tether (F / Right-Click): longer reach and faster recharge per level.', max: 5, base: 100 },
 ];
 
-export const shopCost = (item: ShopItem, lvl: number) => Math.round(item.base * Math.pow(1.6, lvl));
+export const SHOP_PLUS: ShopItem[] = [
+  { id: 'ascend', name: 'Void Ascendant', icon: '⛧', desc: '+45 max health per level. Built for Chapter 2 hazards.', max: 5, base: 4000 },
+  { id: 'overclock', name: 'Singularity Overclock', icon: '◍', desc: 'Singularity crush damage +30% per level.', max: 5, base: 5000 },
+  { id: 'hypernova', name: 'Hypernova Barrels', icon: '✺', desc: 'Multiplicity damage +25% per level and projectiles pierce lightly.', max: 5, base: 5000 },
+  { id: 'starsilk', name: 'Starsilk Tether', icon: '🧵', desc: 'Web-Tether cooldown −15% per level and slingshot speed +10%.', max: 4, base: 3500 },
+  { id: 'phase', name: 'Phase Mastery', icon: '⟿', desc: 'Void Step: longer invulnerability, cooldown −10% per level, +20% Style from Phase-Dashes.', max: 4, base: 4500 },
+  { id: 'crownres', name: 'Crown Resonance', icon: '👑', desc: '+10% Stardust and +15% damage on 3★ / 4★ runs per level.', max: 5, base: 6000 },
+  { id: 'cradle', name: 'Cradle Plating', icon: '⛨', desc: '−10% damage taken inside Chapter 2 worlds and the Boss Rush per level.', max: 4, base: 5000 },
+  { id: 'lastlight', name: 'Last Light', icon: '☀', desc: 'Once per run: fall to 0 HP and revive with 50% health and a shockwave.', max: 1, base: 12000 },
+];
 
+export const shopCost = (item: ShopItem, lvl: number) => Math.round(item.base * Math.pow(item.base >= 3000 ? 1.45 : 1.6, lvl));
+export const ALL_SHOP = [...SHOP, ...SHOP_PLUS];
+export const PLUS_UNLOCK_DUST = 15000;
+
+// -------------------------------------------------------------------- skins & forge
 export const SKINS: Record<string, { name: string; desc: string; ring: string; ring2: string; glow: string }> = {
   void: { name: 'Voidweaver', desc: 'The original spider of black holes.', ring: '#b36bff', ring2: '#ff9a3c', glow: '#8a4bff' },
   grey: { name: 'Grey Hole', desc: 'Passive stardust-magnet aura and 20% faster cooldowns.', ring: '#d4d6dd', ring2: '#8e919c', glow: '#aab0c0' },
+  everfrost: { name: 'Everfrost', desc: 'A chilling frost trail that slows nearby enemies.', ring: '#b8f4ff', ring2: '#5aa8ff', glow: '#7fe0ff' },
 };
+
+export interface ForgeOpt { id: string; name: string; color: string; cost: number }
+const pal = (slot: string, list: [string, string, number][]): ForgeOpt[] => list.map(([n, c, cost]) => ({ id: `${slot}:${n.toLowerCase().replace(/\s/g, '')}`, name: n, color: c, cost }));
+export const FORGE: Record<'core' | 'node' | 'trail', { label: string; desc: string; opts: ForgeOpt[] }> = {
+  core: { label: 'Accretion Disk Core Color', desc: 'The glowing ring around your black-hole body.', opts: pal('core', [
+    ['Solar Gold', '#ffd23f', 300], ['Magma Red', '#ff3d4d', 300], ['Plasma Teal', '#2effd0', 450], ['Rose Quasar', '#ff6ad5', 450], ['Ion Blue', '#4a8cff', 450], ['Emerald Flare', '#5aff7a', 600], ['Pure White', '#ffffff', 800], ['Abyss Black-Violet', '#6a2cff', 800],
+  ]) },
+  node: { label: 'Leg Node Neon', desc: 'The neon joints and leg highlights.', opts: pal('node', [
+    ['Hot Pink', '#ff3dc8', 250], ['Acid Lime', '#b8ff2e', 250], ['Cyan Pulse', '#2ef0ff', 350], ['Amber Spark', '#ffb02e', 350], ['Ultraviolet', '#9a4cff', 450], ['Crimson', '#ff2e4a', 450], ['Ghost White', '#f0f0ff', 600],
+  ]) },
+  trail: { label: 'Dash Trail', desc: 'The afterimage left by Void Step and slingshots.', opts: pal('trail', [
+    ['Comet Blue', '#5ab4ff', 300], ['Ember Orange', '#ff8a2e', 300], ['Starlime', '#a8ff5a', 450], ['Nebula Pink', '#ff5fd2', 450], ['Gold Dust', '#ffe27a', 600], ['Mono White', '#ffffff', 600], ['Prismatic', 'rainbow', 1500],
+  ]) },
+};
+export const FORGE_ALL: ForgeOpt[] = [...FORGE.core.opts, ...FORGE.node.opts, ...FORGE.trail.opts];
+
+export const STYLE_RANKS = ['D', 'C', 'B', 'A', 'S', 'VOID-GOD'] as const;
+export const STYLE_THRESH = [0, 25, 55, 95, 140, 190];
+export const STYLE_BONUS = [0, 0.07, 0.15, 0.25, 0.35, 0.5];
