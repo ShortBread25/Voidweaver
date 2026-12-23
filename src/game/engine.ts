@@ -1,8 +1,10 @@
 import { audio } from './audio';
 import { drawCreature, hexA } from './creature';
 import {
-  ALL_DEFS, BossDef, ENTITY, FROST_SPIDER, GREY_SPIDER, RELEASER, SKINS, STAR_INFO, STYLE_BONUS, STYLE_RANKS, STYLE_THRESH, Shape, Stance, TYRANTS, WORLDS,
+  ALL_DEFS, BossDef, ENTITY, FROST_SPIDER, GREY_SPIDER, RELEASER, STAR_INFO, STYLE_BONUS, STYLE_RANKS, STYLE_THRESH, Shape, Stance, TYRANTS, WORLDS,
 } from './data';
+import { GloryBuff, getSkin, gloryBuff, gloryTier } from './cosmetics';
+import { CustomBoss, customDef } from './forgeworlds';
 import { newHaz, updateHaz, runAttack, beginAttack, drawHazGround, drawHazItems } from './bossai';
 import { initMech, updateMech, drawMechGround, drawMechItems } from './mechanics';
 import {
@@ -11,10 +13,12 @@ import {
 } from './engine2';
 import { party } from './net';
 
+const NO_BUFF: GloryBuff = { spd: 0, dmg: 0, cd: 0, dust: 0, hp: 0 };
+const PVP_PROJ = 0.3, PVP_CRUSH = 0.34, PVP_HP = 140;
 export const tyrantDef = (i: number): BossDef => (i === 9 ? ENTITY : TYRANTS[((i % 9) + 9) % 9]);
 const bossBase = (i: number) => (i < 12 ? 500 + i * 220 : 2400 + (i - 12) * 150);
 
-export type Mode = 'story' | 'endless' | 'tyrant' | 'finale-grey' | 'finale-all' | 'finale-frost' | 'finale-release' | 'rush12' | 'rush24' | 'tutorial';
+export type Mode = 'story' | 'endless' | 'tyrant' | 'finale-grey' | 'finale-all' | 'finale-frost' | 'finale-release' | 'rush12' | 'rush24' | 'tutorial' | 'pvp' | 'custom';
 
 export interface GameConfig {
   mode: Mode;
@@ -31,6 +35,9 @@ export interface GameConfig {
   prismatic?: boolean;
   net?: { role: 'host' | 'client' } | null;
   skipIntros?: boolean;
+  pvp?: { teams: Record<string, number>; order: string[]; hazard: number } | null;
+  custom?: CustomBoss | null;
+  binary?: boolean;
 }
 
 export interface HudState {
@@ -45,12 +52,13 @@ export interface HudState {
   paused: boolean; state: 'playing' | 'won' | 'lost'; ultActive: boolean;
   style: { letter: string; idx: number; pct: number; bonus: number; label: string };
   tether: number; tetherOn: boolean; banishOwned: boolean; banish: number;
+  pvp: null | { a: number; b: number; myTeam: number; count: number; down: boolean };
   cine: null | { kind: string }; silenced: boolean; party: number; down: boolean; rushTime: number | null; freeze: boolean; mechName: string | null; mechSub: string | null; isClient: boolean;
 }
 
 export interface EndResult {
   won: boolean; stardust: number; kills: number; bosses: number; detonations: number; slings: number; rushTime: number;
-  time: number; wave: number; score: number; damageTaken: number; star: number;
+  time: number; wave: number; score: number; damageTaken: number; star: number; winner?: number;
 }
 
 interface Callbacks { onHud: (h: HudState) => void; onEnd: (r: EndResult) => void; }
@@ -184,10 +192,11 @@ export class Engine {
     this.rewardM = cfg.mode === 'tutorial' ? 0 : si.reward;
 
     // theme + base difficulty
-    const w = clamp(cfg.world, 0, 23);
+    this.gb = cfg.mode === 'pvp' ? NO_BUFF : gloryBuff(cfg.skin);
+    const w = clamp(cfg.world, 0, 29);
     this.mechWorld = w;
     const m0 = cfg.mode;
-    this.worldBase = m0 === 'story' ? w : m0 === 'tyrant' ? 8 : m0 === 'finale-frost' || m0 === 'finale-release' ? 16 : m0.startsWith('finale') ? 11 : 0;
+    this.worldBase = m0 === 'story' ? w : m0 === 'tyrant' ? 8 : m0 === 'custom' ? 4 + (cfg.custom?.tier || 2) * 4 : m0 === 'pvp' ? 8 : m0 === 'finale-frost' || m0 === 'finale-release' ? 16 : m0.startsWith('finale') ? 11 : 0;
     if (m0 === 'tyrant') {
       const d = tyrantDef(cfg.tyrant);
       this.theme = { name: `${d.name}, ${d.title}`, sky: ['#030007', d.color2 === '#000000' ? '#16161f' : d.color2], accent: d.color, planet: d.color2 };
@@ -201,6 +210,11 @@ export class Engine {
     } else if (m0 === 'finale-release') {
       this.theme = { name: 'The Edge of Everything', sky: ['#000000', '#2a2208'], accent: '#fff4c8', planet: '#6a5a20' };
       this.mech = initMech(this, 'edge');
+    } else if (m0 === 'pvp' || m0 === 'custom') {
+      const hz = clamp(m0 === 'pvp' ? cfg.pvp?.hazard ?? 0 : cfg.custom?.world ?? 0, 0, 29); const H0 = WORLDS[hz];
+      this.mechWorld = hz; this.theme = { name: H0.name, sky: H0.sky, accent: H0.accent, planet: H0.planet };
+      this.mech = initMech(this, H0.mech);
+      if (m0 === 'custom' && cfg.custom) customDef(cfg.custom);
     } else if (m0 === 'rush12' || m0 === 'rush24') {
       const W0 = WORLDS[0]; this.theme = { name: W0.name, sky: W0.sky, accent: W0.accent, planet: W0.planet };
     } else {
@@ -219,10 +233,14 @@ export class Engine {
     }
     if (this.lock) this.p.stance = this.lock;
 
-    this.p.max = 100 + 20 * this.lv('plating') + 45 * this.lv('ascend');
+    this.p.max = Math.round((100 + 20 * this.lv('plating') + 45 * this.lv('ascend')) * (1 + this.gb.hp));
+    if (cfg.mode === 'pvp') this.p.max = PVP_HP;
     this.p.hp = this.p.max;
+    if (cfg.mode === 'pvp' && cfg.pvp) { const sp = this.pvpSpawn(this.myId); this.p.x = sp.x; this.p.z = sp.z; this.cam.yaw = Math.atan2(-sp.x, -sp.z); }
+    if (cfg.binary && cfg.mode !== 'pvp' && !(cfg.net?.role === 'client')) this.twin = { id: this.myId, name: 'Her Light', x: -4, z: 0, vx: 0, vz: 0, facing: 0, stance: 'S', walk: 0, moving: 0, iframes: 0, channel: false, fireCd: 0, aim: 0, dmgMul: 0.55, crushSnd: 0 };
     for (let i = 0; i < 380; i++) this.stars.push({ a: rnd(-Math.PI, Math.PI), e: rnd(-0.9, 1.5), s: rnd(0.5, 2.1), tw: rnd(0, TAU) });
-    if (cfg.mode === 'tutorial') {
+    if (cfg.mode === 'pvp') { this.waveState = 'intro'; this.wave = 1; this.startWave(1); this.waveTimer = 99; }
+    else if (cfg.mode === 'tutorial') {
       this.enemies = [];
       [[0, 20], [-11, 24], [11, 24]].forEach(([x, z]) => this.addDummy(x, z));
       this.waveState = 'fight';
@@ -238,11 +256,16 @@ export class Engine {
   }
 
   lv(id: string) { return this.cfg.upgrades[id] || 0; }
-  get cdMult() { return (1 - 0.06 * this.lv('chrono')) * (this.cfg.skin === 'grey' ? 0.8 : 1); }
+  gb: GloryBuff = NO_BUFF;
+  twin: any = null; twinA = 0;
+  pvpWinner: number | null = null; pvpOver = false; pvpS = { count: 3.4 }; pvpInfo: any = null;
+  wires: any[] = []; wireOn = false;
+  get isPvp() { return this.cfg.mode === 'pvp'; }
+  get cdMult() { return (1 - 0.06 * this.lv('chrono')) * (this.cfg.skin === 'grey' ? 0.8 : 1) * (1 - this.gb.cd); }
   get ultEnabled() { return this.cfg.hasSlash && this.cfg.star < 4 && this.cfg.mode !== 'tutorial'; }
   get isClient() { return this.cfg.net?.role === 'client'; }
   get isHost() { return this.cfg.net?.role === 'host'; }
-  get dmgBonus() { return (this.cfg.star >= 3 ? 1 + 0.15 * this.lv('crownres') : 1); }
+  get dmgBonus() { return (this.cfg.star >= 3 ? 1 + 0.15 * this.lv('crownres') : 1) * (1 + this.gb.dmg); }
 
   // ------------------------------------------------------------ setup
   setup() {
@@ -390,6 +413,13 @@ export class Engine {
       const d = tyrantDef(this.cfg.tyrant);
       text = d.name.toUpperCase(); sub = d.title;
       this.bossQueue.push({ def: d, hpMul: 1, x: 0, z: 24, story: -1 });
+    } else if (m === 'pvp') {
+      this.lastWave = 1; const o = this.cfg.pvp; const a = o ? o.order.filter((id) => (o.teams[id] ?? 0) === 0).length : 1; const b = o ? o.order.length - a : 1;
+      text = 'SINGULARITY DUEL'; sub = `${a}v${b} · ${this.theme.name}`;
+    } else if (m === 'custom') {
+      this.lastWave = 1; const cd = customDef(this.cfg.custom!);
+      text = cd.name.toUpperCase(); sub = 'The Forge of Worlds';
+      this.bossQueue.push({ def: cd, hpMul: 1, x: 0, z: 24, story: -1 });
     } else if (m === 'finale-grey') {
       this.lastWave = 1;
       text = 'THE GREY HOLE SPIDER'; sub = GREY_SPIDER.title;
@@ -477,6 +507,7 @@ export class Engine {
     else if (m === 'finale-grey') base = 1500;
     else if (m === 'finale-frost') base = 2400;
     else if (m === 'finale-release') base = 3400;
+    else if (m === 'custom') base = 3000;
     else if (m === 'finale-all') base = 500 + q.story * 220;
     else if (m === 'endless') base = 600 + this.wave * 40;
     else if (m.startsWith('rush')) base = bossBase(q.story);
@@ -486,7 +517,7 @@ export class Engine {
     const dmg = (13 + Math.min(this.diffW(), 11) * 0.8 + Math.max(0, this.diffW() - 11) * 0.35) * this.dmgM;
     const e: Enemy = {
       id: this.nextId++, kind: 'boss', x: q.x, z: q.z, kx: 0, kz: 0, hp, max: hp, r: d.size, speed: d.speed * this.speedM, dmg,
-      val: (m === 'tyrant' ? 600 : m.startsWith('finale-') && m !== 'finale-all' ? 800 : m === 'finale-all' ? 80 : m === 'endless' ? 150 + this.wave * 5 : m.startsWith('rush') ? 160 + q.story * 20 : 120 + this.worldBase * 25),
+      val: (m === 'custom' ? 260 : m === 'tyrant' ? 600 : m.startsWith('finale-') && m !== 'finale-all' ? 800 : m === 'finale-all' ? 80 : m === 'endless' ? 150 + this.wave * 5 : m.startsWith('rush') ? 160 + q.story * 20 : 120 + this.worldBase * 25),
       spawnT: 1.4, atk: 1.5, pulledT: -99, flash: 0, color: d.color, color2: d.color2, shape: d.shape, arms: d.arms, def: d, hx: q.x, hz: q.z, wob: Math.random() * 10, dead: false, name: d.name,
       boss: { cd: 2 + Math.random(), ai: Math.floor(Math.random() * d.attacks.length), list: d.attacks, cur: null },
       vis: { a: 1, u: 1, y: 0, s: 1 }, banImm: 0, frozenT: 0,
@@ -543,7 +574,8 @@ export class Engine {
   }
   trailColor(): string {
     const f = this.cfg.forge?.trail; if (f === 'rainbow') return hsl2hex((this.clock * 120) % 360);
-    return f || (this.cfg.skin === 'everfrost' ? '#7fe0ff' : this.cfg.skin === 'grey' ? '#d4d6dd' : '#b36bff');
+    if (f) return f; if (gloryTier(this.cfg.skin) >= 0) return getSkin(this.cfg.skin).ring;
+    return this.cfg.skin === 'everfrost' ? '#7fe0ff' : this.cfg.skin === 'grey' ? '#d4d6dd' : '#b36bff';
   }
   audioPlay(n: any) { audio.play(n); }
   audioImpact() { audio.rumble('impact'); }
@@ -552,7 +584,7 @@ export class Engine {
   audioBossCue() { if (this.enemies.filter((e) => e.kind === 'boss').length < 3) audio.play('pulse'); }
   audioBeam() { const n = performance.now(); if (n - (this.beamSnd || 0) > 350) { this.beamSnd = n; audio.play('beam'); } }
   beamSnd = 0;
-  allPlayers(): any[] { return this.isClient ? [this.p] : [this.p, ...this.remotes.filter((r) => !r.dead)]; }
+  allPlayers(): any[] { return this.isClient ? [this.p] : [...(this.p.dead ? [] : [this.p]), ...this.remotes.filter((r) => !r.dead)]; }
   nearest(x: number, z: number): any {
     let best: any = this.p, bd = Math.hypot(this.p.x - x, this.p.z - z) + (this.p.hp <= 0 ? 999 : 0);
     for (const r of this.remotes) { if (r.dead) continue; const d = Math.hypot(r.x - x, r.z - z); if (d < bd) { bd = d; best = r; } }
@@ -581,8 +613,8 @@ export class Engine {
   drawCloneSprite(x: number, y: number, r: number, color: string, flash: number) { drawCreature(this.ctx, x, y, r, color, '#10001a', 'spider', 8, this.clock, 0.9, flash); }
   updateMechDemo(dt: number) { this.demo = true; this.clockT += dt; if (this.mech) updateMech(this, dt); updateHaz(this, dt); this.demo = false; }
   clockT = 0;
-  hudWaveLabel() { const m = this.cfg.mode; return m === 'story' ? (this.wave <= 7 ? `WAVE ${this.wave}/7` : 'BOSS WAVE') : m === 'endless' ? `WAVE ${this.wave}` : m === 'tutorial' ? '' : m.startsWith('rush') ? `BOSS ${this.wave}/${this.lastWave}` : 'BOSS FIGHT'; }
-  hudTitle() { const m = this.cfg.mode; return m === 'story' ? `WORLD ${this.worldBase + 1} · ${this.theme.name}` : m === 'endless' ? 'ABYSSAL LOOP' : m === 'tutorial' ? 'TRAINING VOID' : m.startsWith('rush') ? 'PANTHEON OF THE SINGULARITY' : this.theme.name; }
+  hudWaveLabel() { const m = this.cfg.mode; return m === 'story' ? (this.wave <= 7 ? `WAVE ${this.wave}/7` : 'BOSS WAVE') : m === 'endless' ? `WAVE ${this.wave}` : m === 'tutorial' ? '' : m.startsWith('rush') ? `BOSS ${this.wave}/${this.lastWave}` : m === 'pvp' ? 'FIRST TEAM STANDING' : 'BOSS FIGHT'; }
+  hudTitle() { const m = this.cfg.mode; return m === 'story' ? `WORLD ${this.worldBase + 1} · ${this.theme.name}` : m === 'endless' ? 'ABYSSAL LOOP' : m === 'tutorial' ? 'TRAINING VOID' : m.startsWith('rush') ? 'PANTHEON OF THE SINGULARITY' : m === 'pvp' ? `SINGULARITY DUEL · ${this.theme.name}` : m === 'custom' ? `FORGE OF WORLDS · ${this.cfg.custom?.name || 'Custom Boss'}` : this.theme.name; }
 
   tryDash() {
     const p = this.p;
@@ -641,6 +673,9 @@ export class Engine {
     this.styleHit(0.55);
     audio.play('hurt');
     this.burst(p.x, 1.4, p.z, 12, '#ff5577', 8, 0.3);
+    if (p.hp <= 0 && this.isPvp) {
+      p.hp = 0; p.dead = true; p.dashT = 0; this.burst(p.x, 1.4, p.z, 70, '#b36bff', 24, 0.5); this.pushText(p.x, 4, p.z, 'ELIMINATED', '#ff8080', 1.6); audio.play('lose'); return;
+    }
     if (p.hp <= 0 && this.cfg.mode !== 'tutorial') {
       if (this.lv('lastlight') > 0 && !this.usedLL) {
         this.usedLL = true; p.hp = p.max * 0.5; p.iframes = 2; this.flash = 0.8; this.shake = 1;
@@ -686,7 +721,7 @@ export class Engine {
     if (boss) this.stats.bosses++;
     const siphon = 1 + 0.1 * this.lv('siphon');
     const crownB = this.cfg.star >= 3 ? 1 + 0.1 * this.lv('crownres') : 1;
-    const val = e.val * (1 + Math.min(this.diffW(), 14) * 0.12) * this.rewardM * (this.cfg.chaos ? 1.35 : 1) * siphon * crownB * (1 + STYLE_BONUS[this.rankIdx]);
+    const val = e.val * (1 + Math.min(this.diffW(), 14) * 0.12) * this.rewardM * (this.cfg.chaos ? 1.35 : 1) * siphon * crownB * (1 + this.gb.dust) * (1 + STYLE_BONUS[this.rankIdx]);
     const n = boss ? 14 : e.kind === 'brute' ? 3 : e.kind === 'swarmer' ? 1 : 2;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * TAU;
@@ -739,7 +774,7 @@ export class Engine {
     if (this.state !== 'playing') {
       this.endTimer -= dt;
       if (this.endTimer <= 0 && !this.ended) this.finish(this.state === 'won');
-      if (!this.isClient) this.updateEnemies(dt * 0.3);
+      if (!this.isClient) { this.updateEnemies(dt * 0.3); if (this.isHost) this.hostTick(dt); }
       else { applySnapshot(this); clientSmooth(this, dt); if (this.netEnd && !this.ended) this.finishClient(); }
       return;
     }
@@ -751,6 +786,7 @@ export class Engine {
     if (this.timeFreeze > 0) { this.timeFreeze -= dt; this.updateOrbs(dt); if (this.banner) { this.banner.t -= dt; if (this.banner.t <= 0) this.banner = null; } if (this.isHost) this.hostTick(dt); return; }
 
     if (this.isHost) this.updateRemotes(dt);
+    if (this.isHost && !this.isPvp) this.updateResonance(dt);
     // environment & per-frame modifiers
     p.slowM = 1; p.dmgMul = 1; this.slick = false; this.invertPull = false;
     for (const r of this.remotes) { r.slowM = 1; r.dmgMul = 1; }
@@ -764,7 +800,7 @@ export class Engine {
     this.updateZones(dt);
     this.updateOrbs(dt);
     this.updateHazard(dt);
-    if (this.cfg.mode !== 'tutorial') this.updateWaves(dt); else this.updateTutorial(dt);
+    if (this.isPvp) this.updatePvp(dt); else if (this.cfg.mode !== 'tutorial') this.updateWaves(dt); else this.updateTutorial(dt);
 
     // cleanup
     this.enemies = this.enemies.filter((e) => !e.dead);
@@ -777,6 +813,88 @@ export class Engine {
     this.updateStyle(dt);
     this.syncMusicLight();
     if (this.isHost) this.hostTick(dt);
+  }
+
+
+  // ------------------------------------------------------------ PvP 'Singularity Duel'
+  teamOf(id: string): number { return this.cfg.pvp?.teams[id] ?? 0; }
+  myTeam(): number { return this.teamOf(this.myId); }
+  pvpSpawn(id: string) {
+    const o = this.cfg.pvp!; const team = o.teams[id] ?? 0; const mates = o.order.filter((x) => (o.teams[x] ?? 0) === team);
+    const i = Math.max(0, mates.indexOf(id)), n = Math.max(1, mates.length);
+    return { x: (i - (n - 1) / 2) * 14, z: team === 0 ? -28 : 28 };
+  }
+  /** host-side list of every duellist with its id */
+  pvpPlayers(): { pl: any; id: string }[] { return [{ pl: this.p, id: this.myId }, ...this.remotes.map((r) => ({ pl: r, id: r.id as string }))]; }
+  pvpOpponentsOf(id: string) { const t = this.teamOf(id); return this.pvpPlayers().filter((o) => this.teamOf(o.id) !== t && !o.pl.dead); }
+  pvpTargetsForAim(): { x: number; z: number }[] {
+    const mt = this.myTeam();
+    if (this.isClient) return this.pls.filter((x: any) => x.id !== this.myId && x.hp > 0 && (x.tm ?? 0) !== mt);
+    return this.pvpOpponentsOf(this.myId).map((o) => o.pl);
+  }
+  pvpAlive(team: number) { return this.pvpPlayers().filter((o) => this.teamOf(o.id) === team && !o.pl.dead && o.pl.hp > 0).length; }
+  pvpCounts() {
+    if (this.isClient && this.pvpInfo) return this.pvpInfo;
+    return { a: this.pvpAlive(0), b: this.pvpAlive(1), count: Math.max(0, this.pvpS.count) };
+  }
+  updatePvp(dt: number) {
+    const S = this.pvpS;
+    if (S.count > 0) {
+      S.count -= dt;
+      for (const o of this.pvpPlayers()) o.pl.iframes = Math.max(o.pl.iframes, 0.25);
+      if (S.count <= 0) { this.banner = { text: 'FIGHT!', sub: 'Last team standing wins', key: ++this.bannerKey, t: 1.4 }; audio.play('boss'); }
+      return;
+    }
+    if (this.pvpWinner !== null) return;
+    const a = this.pvpAlive(0), b = this.pvpAlive(1);
+    if (a === 0 || b === 0) {
+      this.pvpWinner = a === 0 && b === 0 ? -1 : a > 0 ? 0 : 1; this.pvpOver = true;
+      this.state = this.pvpWinner === this.myTeam() ? 'won' : 'lost'; this.endTimer = 3;
+      this.banner = { text: this.pvpWinner < 0 ? 'DRAW' : this.pvpWinner === 0 ? 'TEAM A WINS' : 'TEAM B WINS', sub: 'The duel is decided', key: ++this.bannerKey, t: 3 };
+      audio.play(this.state === 'won' ? 'win' : 'lose'); this.flash = 0.5;
+    }
+  }
+
+  // ------------------------------------------------------------ co-op 'Twin-Tether Resonance'
+  updateResonance(dt: number) {
+    if (!this.isHost) { return; }
+    type TP = { pl: any; tx: number; tz: number; tid: number; key: string };
+    const L: TP[] = [];
+    const T = this.tether;
+    if (T.on && T.target && !this.p.dead && !this.p.sling) { const o = T.target.o; L.push({ pl: this.p, tx: o.x, tz: o.z, tid: T.target.kind === 'enemy' ? o.id : 0, key: 'host' }); }
+    for (const r of this.remotes) if (!r.dead && r.tt) L.push({ pl: r, tx: r.tt.x, tz: r.tt.z, tid: r.tt.id || 0, key: r.id });
+    const wires: any[] = [];
+    const segX = (ax: number, az: number, bx: number, bz: number, cx: number, cz: number, dx: number, dz: number) => {
+      const d1x = bx - ax, d1z = bz - az, d2x = dx - cx, d2z = dz - cz; const den = d1x * d2z - d1z * d2x; if (Math.abs(den) < 1e-6) return false;
+      const t = ((cx - ax) * d2z - (cz - az) * d2x) / den, u = ((cx - ax) * d1z - (cz - az) * d1x) / den; return t > 0.02 && t < 0.98 && u > 0.02 && u < 0.98;
+    };
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const A = L[i], B = L[j];
+      const same = (A.tid && A.tid === B.tid) || (!A.tid && !B.tid && Math.hypot(A.tx - B.tx, A.tz - B.tz) < 3);
+      const cross = !same && segX(A.pl.x, A.pl.z, A.tx, A.tz, B.pl.x, B.pl.z, B.tx, B.tz);
+      if (same || cross) wires.push({ x1: A.pl.x, z1: A.pl.z, x2: B.pl.x, z2: B.pl.z, k: same ? 0 : 1 });
+    }
+    if (wires.length && !this.wireOn) { this.combo = { text: 'TWIN-TETHER RESONANCE', t: 1.6 }; audio.play('beam'); this.shake = Math.max(this.shake, 0.25); this.addStyle(10, 'RESONANCE'); }
+    this.wireOn = wires.length > 0; this.wires = wires;
+    if (!wires.length) return;
+    this.addStyle(dt * 4, '');
+    for (const e of this.enemies) {
+      if (e.dead || e.dying || e.spawnT > 0 || e.kind === 'dummy') continue;
+      e.rwCd = (e.rwCd || 0) - dt;
+      for (const w of wires) {
+        const dx = w.x2 - w.x1, dz = w.z2 - w.z1, l2 = dx * dx + dz * dz || 1;
+        let u = ((e.x - w.x1) * dx + (e.z - w.z1) * dz) / l2; u = Math.max(0, Math.min(1, u));
+        const d = Math.hypot(e.x - (w.x1 + dx * u), e.z - (w.z1 + dz * u));
+        if (d < e.r * 0.75 + 1.1) {
+          if (e.rwCd <= 0) {
+            e.rwCd = 0.18; const amt = (e.kind === 'boss' ? 75 : 95) * this.dmgBonus * (w.k ? 1.25 : 1);
+            this.damageEnemy(e, amt, false); this.sparks(e.x, e.z, '#ffffff', 7); this.burst(e.x, 1.6, e.z, 4, '#7fe9ff', 14, 0.35); this.hitStop(0.012);
+            if (Math.random() < 0.3) audio.play('beam');
+          }
+          break;
+        }
+      }
+    }
   }
 
   updateStyle(dt: number) {
@@ -821,13 +939,14 @@ export class Engine {
     this.netT -= dt;
     if (this.netT <= 0) {
       this.netT = 1 / 20; const p = this.p;
-      party.sendHost({ t: 'in', x: p.x, z: p.z, vx: p.vx, vz: p.vz, f: p.facing, s: p.stance, a: this.mouseDown || this.keys.has('KeyJ') || this.keys.has('KeyK'), aim: this.aim ? Math.atan2(this.aim.x - p.x, this.aim.z - p.z) : this.cam.yaw, w: p.walk, mv: p.moving, inv: p.iframes > 0 });
+      party.sendHost({ t: 'in', x: p.x, z: p.z, vx: p.vx, vz: p.vz, f: p.facing, s: p.stance, a: this.mouseDown || this.keys.has('KeyJ') || this.keys.has('KeyK'), aim: this.aim ? Math.atan2(this.aim.x - p.x, this.aim.z - p.z) : this.cam.yaw, w: p.walk, mv: p.moving, inv: p.iframes > 0, tt: this.tether.on && this.tether.target ? { x: this.tether.target.o.x, z: this.tether.target.o.z, id: this.tether.target.kind === 'enemy' ? this.tether.target.o.id : 0 } : 0 });
     }
   }
 
   finishClient() {
     this.ended = true; const r = this.netEnd || {};
-    this.cb.onEnd({ won: !!r.won, stardust: Math.round(r.dust ?? this.dust), kills: r.kills ?? this.stats.kills, bosses: r.bosses ?? 0, detonations: 0, slings: this.stats.sling, rushTime: r.rushTime ?? 0, time: this.t, wave: r.wave ?? this.wave, score: r.score ?? this.score, damageTaken: 0, star: this.cfg.star });
+    if (this.isPvp) { const pw = r.pw ?? this.pvpWinner ?? -1; r.won = pw === this.myTeam(); this.pvpWinner = pw; }
+    this.cb.onEnd({ winner: this.isPvp ? (this.pvpWinner ?? -1) : undefined, won: !!r.won, stardust: Math.round(r.dust ?? this.dust), kills: r.kills ?? this.stats.kills, bosses: r.bosses ?? 0, detonations: 0, slings: this.stats.sling, rushTime: r.rushTime ?? 0, time: this.t, wave: r.wave ?? this.wave, score: r.score ?? this.score, damageTaken: 0, star: this.cfg.star });
   }
 
   /** camera, movement, tether, dash & attack input (runs for solo, host and client) */
@@ -847,6 +966,8 @@ export class Engine {
     const yaw = this.cam.yaw;
     this.cam.fx = Math.sin(yaw); this.cam.fz = Math.cos(yaw); this.cam.rx = Math.cos(yaw); this.cam.rz = -Math.sin(yaw);
 
+    if (this.isPvp && (this.isClient ? (this.pvpInfo?.count ?? 3) > 0 : this.pvpS.count > 0)) { p.vx = 0; p.vz = 0; p.moving = 0; return; }
+    if (this.isPvp && (p.dead || (this.isClient && p.hp <= 0))) { p.vx = 0; p.vz = 0; p.moving = 0; if (this.tether.on) { this.tether.on = false; p.tetherLock = false; } return; }
     tetherUpdate(this, dt);
     let ix = 0, iz = 0;
     const { fx, fz, rx, rz } = this.cam;
@@ -860,7 +981,7 @@ export class Engine {
     const attack = (this.mouseDown || this.keys.has('KeyJ') || this.keys.has('KeyK')) && !(p.silenced > 0);
     p.channel = attack && p.stance === 'S';
     const slick = this.hazard?.type === 'nebula' || this.slick;
-    let speed = 15 * (1 + 0.07 * this.lv('legs')) * (p.channel ? 0.7 : 1) * (slick ? 1.35 : 1) * (p.slowM ?? 1);
+    let speed = 15 * (1 + 0.07 * this.lv('legs')) * (1 + this.gb.spd) * (p.channel ? 0.7 : 1) * (slick ? 1.35 : 1) * (p.slowM ?? 1);
     if (this.tether.on) { /* orbit handled by tetherUpdate */ }
     else if (p.dashT > 0) {
       p.dashT -= dt;
@@ -898,6 +1019,28 @@ export class Engine {
       this.lastAtk = this.t;
       if (!this.isClient) { if (p.stance === 'S') this.singularity(dt); else this.multiplicity(); }
     }
+    // glory cosmetic trails
+    const gt = gloryTier(this.cfg.skin);
+    if (gt >= 0 && (p.moving > 0.3 || p.dashT > 0) && Math.random() < 0.18 + gt * 0.1) this.burst(p.x, 0.5 + Math.random() * 1.2, p.z, 1 + (gt >= 3 ? 1 : 0), gt >= 4 && Math.random() < 0.4 ? '#ffffff' : getSkin(this.cfg.skin).ring, 2 + gt, 0.26 + gt * 0.05);
+    if (gt >= 5) { this.aft = this.aft || []; this.aftT = (this.aftT || 0) - dt; if (this.aftT <= 0 && (p.moving > 0.4 || p.dashT > 0)) { this.aftT = 0.07; this.aft.push({ x: p.x, z: p.z, f: p.facing, w: p.walk, t: 0 }); } for (const q of this.aft) q.t += dt; this.aft = this.aft.filter((q: any) => q.t < 0.5); }
+    if (this.twin) this.updateTwin(dt, attack);
+  }
+  aft: any[] = []; aftT = 0;
+
+  /** Binary Singularity: her light orbits the Voidweaver and fights in sync */
+  updateTwin(dt: number, attack: boolean) {
+    const tw = this.twin, p = this.p;
+    this.twinA += dt * (attack ? 3.4 : 1.8);
+    const R = attack ? 6.5 : 5;
+    const tx = p.x + Math.sin(this.twinA) * R, tz = p.z + Math.cos(this.twinA) * R;
+    const k = Math.min(1, 12 * dt); const ox = tw.x, oz = tw.z;
+    tw.x += (tx - tw.x) * k; tw.z += (tz - tw.z) * k;
+    const sp = Math.hypot(tw.x - ox, tw.z - oz) / Math.max(dt, 0.001);
+    tw.moving += ((sp > 2 ? 1 : 0) - tw.moving) * Math.min(1, 10 * dt); tw.walk += sp * dt * 0.7;
+    tw.stance = p.stance; tw.fireCd -= dt; tw.channel = attack && p.stance === 'S'; tw.dmgMul = 0.55; tw.id = this.myId;
+    tw.aim = this.aim ? Math.atan2(this.aim.x - tw.x, this.aim.z - tw.z) : this.cam.yaw; tw.facing += clamp(wrapA(tw.aim - tw.facing), -14 * dt, 14 * dt);
+    if (Math.random() < 0.3) this.burst(tw.x, 1.2, tw.z, 1, '#ff9ad5', 3, 0.3);
+    if (attack && !this.isClient) { if (p.stance === 'S') this.singularity(dt, tw); else this.multiplicity(tw); }
   }
 
   musicMood = '';
@@ -928,6 +1071,13 @@ export class Engine {
 
   findAim(): Enemy | null {
     let best: Enemy | null = null, bs = 1e9;
+    if (this.isPvp) {
+      for (const o of this.pvpTargetsForAim()) {
+        const dx = o.x - this.p.x, dz = o.z - this.p.z; const d = Math.hypot(dx, dz); const ang = Math.abs(wrapA(Math.atan2(dx, dz) - this.cam.yaw)); const sc = d + ang * 6;
+        if (sc < bs) { bs = sc; best = { id: -1, kind: 'drifter', x: o.x, z: o.z, r: 1.6, dead: false, dying: false, spawnT: 0, hp: 1, max: 1 } as any; }
+      }
+      return best;
+    }
     for (const e of this.enemies) {
       if (e.dead || e.dying || (e.spawnT > 0 && e.kind !== 'boss')) continue;
       const dx = e.x - this.p.x, dz = e.z - this.p.z;
@@ -965,6 +1115,16 @@ export class Engine {
         if (Math.random() < 0.18) this.sparks(e.x, e.z, '#e0b8ff', 3);
       }
     }
+    if (this.isPvp) {
+      const oid = me ? this.myId : p.id;
+      for (const o of this.pvpOpponentsOf(oid)) {
+        const pl = o.pl; if (pl.dead) continue;
+        if (Math.hypot(pl.x - p.x, pl.z - p.z) < crushR + 1.6) {
+          pl.crushAcc = (pl.crushAcc || 0) + dps * dt * PVP_CRUSH;
+          if (pl.crushAcc >= 3) { const amt = pl.crushAcc; pl.crushAcc = 0; this.hurtPl(pl, amt, 0.1); this.sparks(pl.x, pl.z, '#e0b8ff', 4); }
+        }
+      }
+    }
     if (me) this.pullingNow = pulled;
     p.crushSnd = (p.crushSnd ?? 0) - dt;
     if (p.crushSnd <= 0) { p.crushSnd = 0.28; if (me) audio.play('crush'); }
@@ -980,7 +1140,7 @@ export class Engine {
     ang += rnd(-0.03, 0.03);
     const hn = this.lv('hypernova');
     const dmg = 18 * (1 + 0.16 * this.lv('nova') + 0.25 * hn) * (p.dmgMul ?? 1) * this.dmgBonus;
-    this.projs.push({ x: p.x + Math.sin(ang) * 1.6, z: p.z + Math.cos(ang) * 1.6, vx: Math.sin(ang) * 82, vz: Math.cos(ang) * 82, r: 0.9, dmg, life: 1.0, friendly: true, color: me ? '#aef3ff' : '#ffd6ff', pierce: hn > 0 ? 1 : 0, hit: new Set() });
+    this.projs.push({ x: p.x + Math.sin(ang) * 1.6, z: p.z + Math.cos(ang) * 1.6, vx: Math.sin(ang) * 82, vz: Math.cos(ang) * 82, r: 0.9, dmg, life: 1.0, friendly: true, own: me ? this.myId : p.id, color: me ? '#aef3ff' : '#ffd6ff', pierce: hn > 0 ? 1 : 0, hit: new Set() });
     if (me) audio.play('shoot');
   }
 
@@ -1011,6 +1171,12 @@ export class Engine {
             if (e.kind !== 'dummy') this.hitStop(e.kind === 'boss' ? 0.018 : 0.03);
             if (q.pierce > 0) { q.pierce--; q.hit.add(e); q.dmg *= 0.75; } else q.dead = true;
             break;
+          }
+        }
+        if (this.isPvp && !q.dead && q.own) {
+          for (const o of this.pvpOpponentsOf(q.own)) {
+            if (o.pl.dead) continue;
+            if (Math.hypot(o.pl.x - q.x, o.pl.z - q.z) < 1.7 + q.r) { q.dead = true; this.hurtPl(o.pl, q.dmg * PVP_PROJ, 0.15); this.sparks(q.x, q.z, '#ffd6ff', 6); break; }
           }
         }
       } else {
@@ -1164,7 +1330,7 @@ export class Engine {
       if (e.dying) continue;
       e.hsT = (e.hsT || 0) - dt;
       if (e.hsT <= 0 && e.kind !== 'dummy') { e.hsT = 0.25; (e.h ||= []).unshift([e.x, e.z]); if (e.h.length > 9) e.h.pop(); }
-      const frozen = e.stasis || e.frozenT > 0;
+      const frozen = e.stasis || e.frozenT > 0 || (e.kind === 'boss' && e.stunT > 0);
       if (e.frozenT > 0 && !e.stasis) e.frozenT -= dt;
       if (e.stunT > 0) e.stunT -= dt;
       const sm = e.slowM ?? 1;
@@ -1258,7 +1424,10 @@ export class Engine {
     if (!u.hit && u.t >= 1.3) {
       u.hit = true;
       this.flash = 1;
-      for (const e of this.enemies) { if (e.dead) continue; e.spawnT = 0; this.kill(e, true); }
+      // v2.2: Spider Slash Maxilla now rips away 50% of every affected enemy's / boss's max HP (plus a stun)
+      const victims = this.enemies.filter((e) => !e.dead && !e.dying && e.kind !== 'dummy');
+      for (const e of victims) { e.spawnT = 0; e.hp -= e.max * 0.5; e.flash = 0.25; e.stunT = Math.max(e.stunT || 0, e.kind === 'boss' ? 1.4 : 3); this.pushText(e.x, 3 + e.r, e.z, '50%', '#ffffff', 3); this.burst(e.x, 1.5, e.z, e.kind === 'boss' ? 50 : 14, '#ffffff', 22, 0.5); this.addStyle(e.kind === 'boss' ? 14 : 2, e.kind === 'boss' ? 'MANDIBLE RIFT' : ''); }
+      for (const e of victims) if (e.hp <= 0) this.killOrDie(e);
       this.projs.forEach((q) => { if (!q.friendly) q.dead = true; });
       this.zones = [];
       this.burst(this.p.x, 1.5, this.p.z, 120, '#ffffff', 40, 0.5);
@@ -1276,9 +1445,9 @@ export class Engine {
     const res: EndResult = {
       won, stardust: Math.round(this.dust), kills: this.stats.kills, bosses: this.stats.bosses, detonations: this.stats.det, slings: this.stats.sling, rushTime: this.rushT,
       time: this.t, wave: won && this.cfg.mode !== 'endless' ? this.lastWave : Math.max(0, this.wave - (won ? 0 : 1)), score: Math.round(this.score),
-      damageTaken: Math.round(this.stats.dmgTaken), star: this.cfg.star,
+      damageTaken: Math.round(this.stats.dmgTaken), star: this.cfg.star, winner: this.isPvp ? (this.pvpWinner ?? -1) : undefined,
     };
-    if (this.isHost) party.broadcast({ t: 'end', res: { won, dust: res.stardust, kills: res.kills, bosses: res.bosses, rushTime: res.rushTime, wave: res.wave, score: res.score } });
+    if (this.isHost) party.broadcast({ t: 'end', res: { won, pw: this.isPvp ? (this.pvpWinner ?? -1) : undefined, dust: res.stardust, kills: res.kills, bosses: res.bosses, rushTime: res.rushTime, wave: res.wave, score: res.score } });
     this.cb.onEnd(res);
   }
 
@@ -1308,7 +1477,7 @@ export class Engine {
     const mw = this.mech && WORLDS[this.mechWorld] && m !== 'tyrant' ? WORLDS[this.mechWorld] : null;
     return {
       hp: p.hp, maxHp: p.max, stance: p.stance, lock: this.lock, title, waveLabel,
-      enemies: this.isClient && this.snapMeta ? this.snapMeta.left : this.enemies.filter((e) => !e.dead && e.kind !== 'dummy').length + this.queue.length + this.bossQueue.length,
+      enemies: this.isPvp ? 0 : this.isClient && this.snapMeta ? this.snapMeta.left : this.enemies.filter((e) => !e.dead && e.kind !== 'dummy').length + this.queue.length + this.bossQueue.length,
       dust: Math.floor(this.dust), score: Math.round(this.score),
       ult: this.meter, ultState: !this.cfg.hasSlash ? 'locked' : this.cfg.star >= 4 ? 'disabled' : this.meter >= 100 ? 'ready' : 'charging',
       dash: this.lv('dash') > 0 ? clamp(1 - p.dashCd / ((5 - 0.7 * this.lv('dash') - 0.45 * this.lv('phase')) * this.cdMult), 0, 1) : 0, dashOwned: this.lv('dash') > 0,
@@ -1318,6 +1487,7 @@ export class Engine {
       paused: this.paused, state: this.state, ultActive: this.ult.active,
       style: { letter: STYLE_RANKS[this.rankIdx], idx: this.rankIdx, pct: this.rankIdx >= 5 ? 1 : clamp((this.style - cur) / (nxt - cur), 0, 1), bonus: STYLE_BONUS[this.rankIdx], label: this.styleLabel },
       tether: this.tether.on ? 1 : clamp(1 - this.tether.cd / 2.4, 0, 1), tetherOn: this.tether.on, banishOwned: !!this.cfg.hasBanish, banish: clamp(1 - this.banishCd / 11, 0, 1),
+      pvp: this.isPvp ? { ...this.pvpCounts(), myTeam: this.myTeam(), down: this.p.dead || (this.isClient && this.p.hp <= 0) } : null,
       cine: this.cine ? { kind: this.cine.kind } : null, silenced: (p.silenced || 0) > 0, party: this.isClient ? (this.pls.length || 1) : 1 + this.remotes.length, down: this.isClient && p.hp <= 0,
       rushTime: m.startsWith('rush') ? this.rushT : null, freeze: this.timeFreeze > 0,
       mechName: mw ? mw.mechName : null, mechSub: mw ? mw.name : null, isClient: this.isClient,
@@ -1689,21 +1859,32 @@ export class Engine {
       if (this.proj(o.x, 1.4, o.z, this.pb)) {
         const cp = { ...this.pb };
         items.push({ d: cp.d, fn: () => {
-          this.drawAura(o, o.prismatic);
+          this.drawAura(o, o.prismatic, o.skin || 'void');
           this.drawPlayer(o, o.skin || 'void', !!o.crown, o.forge || {}, !!o.prismatic);
           ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.font = `bold ${Math.max(10, cp.s * 0.7)}px sans-serif`; ctx.textAlign = 'center';
           ctx.strokeText(o.name || 'ally', cp.x, cp.y - cp.s * 3.8); ctx.fillText(o.name || 'ally', cp.x, cp.y - cp.s * 3.8);
         } });
       }
     }
+    // binary singularity twin
+    if (this.twin && this.proj(this.twin.x, 1.4, this.twin.z, this.pb)) {
+      const cp = { ...this.pb }; items.push({ d: cp.d, fn: () => { this.drawPlayer(this.twin, 'twin', false, {}, false, 0.95); } });
+    }
+    // glory++++ afterimages
+    if (this.aft.length && !(this.isPvp && this.p.dead)) for (const q of this.aft) {
+      if (!this.proj(q.x, 1.4, q.z, this.pb)) continue; const cp = { ...this.pb }; const k = 1 - q.t / 0.5;
+      items.push({ d: cp.d + 0.5, fn: () => { this.drawPlayer({ x: q.x, z: q.z, facing: q.f, walk: q.w, moving: 1, stance: this.p.stance, iframes: 0 }, this.cfg.skin, false, this.cfg.forge || {}, false, 0.35 * k); } });
+    }
     // player
-    if (this.state !== 'lost' || this.endTimer > 1.6) {
+    const hostDead = this.isPvp && (this.p.dead || (this.isClient && this.p.hp <= 0));
+    if (!hostDead && (this.state !== 'lost' || this.endTimer > 1.6 || this.isPvp)) {
       if (this.proj(this.p.x, 1.4, this.p.z, this.pb)) items.push({ d: this.pb.d, fn: () => { this.drawAura(this.p, !!this.cfg.prismatic); this.drawPlayer(); } });
     }
     items.sort((m, n) => n.d - m.d);
     for (const it of items) it.fn();
 
     drawTether(this);
+    this.drawOtherTethers(); this.drawResonance(); if (this.isPvp) this.drawPvpMarks();
     // singularity pull lines
     if (this.p.channel) {
       ctx.globalCompositeOperation = 'lighter';
@@ -1736,24 +1917,99 @@ export class Engine {
     }
   }
 
+
+  /** silk lines of other party members (so everyone can see webs cross) */
+  drawOtherTethers() {
+    if (this.isPvp) return;
+    const ctx = this.ctx, a = this.pa, b = this.pb;
+    for (const o of this.otherPlayers()) {
+      const tt = Array.isArray(o.tt) ? o.tt : o.tt ? [o.tt.x, o.tt.z] : null; if (!tt) continue;
+      if (!this.proj(o.x, 2.4, o.z, a) || !this.proj(tt[0], 2.4, tt[1], b)) continue;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      for (const [w, al] of [[7, 0.15], [2.4, 0.7]] as number[][]) { ctx.strokeStyle = hexA('#9fe8ff', al); ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+      ctx.restore();
+    }
+  }
+
+  /** Twin-Tether Resonance laser wires */
+  drawResonance() {
+    if (!this.wires.length) return;
+    const ctx = this.ctx, a = this.pa, b = this.pb;
+    for (const w of this.wires) {
+      if (!this.proj(w.x1, 2.2, w.z1, a) || !this.proj(w.x2, 2.2, w.z2, b)) continue;
+      const fl = 0.75 + 0.25 * Math.sin(this.clock * 38); const col = w.k ? '#ff9ad5' : '#7fe9ff';
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      for (const [lw, al, c] of [[22, 0.1, col], [11, 0.3, col], [4.5, 0.9, '#ffffff']] as any[]) {
+        ctx.strokeStyle = hexA(c, al * fl); ctx.lineWidth = lw;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y);
+        const segs = 9; for (let i = 1; i < segs; i++) { const u = i / segs; ctx.lineTo(a.x + (b.x - a.x) * u + Math.sin(this.clock * 30 + i * 2) * 4, a.y + (b.y - a.y) * u + Math.cos(this.clock * 26 + i) * 4); }
+        ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+      ctx.restore();
+      ctx.save(); ctx.textAlign = 'center'; ctx.font = `bold ${Math.max(10, (a.s + b.s) * 0.3)}px Orbitron, sans-serif`; ctx.fillStyle = col; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 - 14; ctx.strokeText(w.k ? 'WEB CROSS · RESONANCE' : 'TWIN-TETHER RESONANCE', mx, my); ctx.fillText(w.k ? 'WEB CROSS · RESONANCE' : 'TWIN-TETHER RESONANCE', mx, my); ctx.restore();
+    }
+  }
+
+  /** PvP: team rings, names and health bars over every duellist */
+  drawPvpMarks() {
+    const ctx = this.ctx, a = this.pa, b = this.pb;
+    const marks: { x: number; z: number; name: string; hp: number; max: number; team: number; me: boolean }[] = [];
+    const myTeam = this.myTeam();
+    if (this.isClient) for (const x of this.pls) marks.push({ x: x.id === this.myId ? this.p.x : x.x, z: x.id === this.myId ? this.p.z : x.z, name: x.name, hp: x.hp, max: x.max, team: x.tm ?? 0, me: x.id === this.myId });
+    else for (const o of this.pvpPlayers()) marks.push({ x: o.pl.x, z: o.pl.z, name: o.pl.name || party.me.name, hp: o.pl.hp, max: o.pl.max, team: this.teamOf(o.id), me: o.id === this.myId });
+    for (const m of marks) {
+      if (m.hp <= 0 || !this.proj(m.x, 0.15, m.z, a) || !this.proj(m.x, 4.6, m.z, b)) continue;
+      const col = m.team === 0 ? '#4ad8ff' : '#ff5a7a';
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = hexA(col, m.team === myTeam ? 0.9 : 0.8); ctx.lineWidth = Math.max(2, a.s * 0.16);
+      ctx.beginPath(); ctx.ellipse(a.x, a.y, a.s * 2.9, a.s * 1.1, 0, 0, TAU); ctx.stroke(); ctx.restore();
+      const w = Math.max(30, b.s * 3.2), h = Math.max(4, b.s * 0.3);
+      ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(b.x - w / 2, b.y - h, w, h);
+      ctx.fillStyle = col; ctx.fillRect(b.x - w / 2, b.y - h, w * Math.max(0, m.hp / m.max), h);
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = `bold ${Math.max(10, b.s * 0.65)}px sans-serif`;
+      const lab = (m.me ? '▼ YOU · ' : '') + (m.name || 'duelist'); ctx.strokeText(lab, b.x, b.y - h - 4); ctx.fillText(lab, b.x, b.y - h - 4);
+    }
+  }
+
   otherPlayers(): any[] {
-    if (this.isClient) return this.pls.filter((x: any) => x.id !== this.myId && x.hp > 0).map((x: any) => ({ ...x, facing: x.f, stance: x.s, iframes: x.inv ? 0.1 : 0, walk: x.w, moving: x.mv, channel: !!x.ch, skin: x.sk, crown: !!x.cr, forge: x.fg, prismatic: !!x.pr }));
+    if (this.isClient) return this.pls.filter((x: any) => x.id !== this.myId && x.hp > 0).map((x: any) => ({ ...x, facing: x.f, stance: x.s, iframes: x.inv ? 0.1 : 0, walk: x.w, moving: x.mv, channel: !!x.ch, skin: x.sk, crown: !!x.cr, forge: x.fg, prismatic: !!x.pr, team: x.tm }));
     return this.remotes.filter((r) => !r.dead);
   }
 
-  drawAura(pl: any, prismatic: boolean) {
-    if (!prismatic && !(pl === this.p && this.cfg.skin === 'everfrost')) return;
+  drawAura(pl: any, prismatic: boolean, skinId: string = this.cfg.skin) {
+    const gt = gloryTier(skinId), frost = skinId === 'everfrost';
+    if (!prismatic && !frost && gt < 1) return;
     const ctx = this.ctx;
     if (!this.proj(pl.x, 0.2, pl.z, this.pa)) return;
     const a = this.pa; ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    if (prismatic) for (let i = 0; i < 7; i++) { ctx.strokeStyle = hsl2hex(((this.clock * 70 + i * 51) % 360)); ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(2, a.s * 0.18); ctx.beginPath(); ctx.ellipse(a.x, a.y, a.s * (3 + i * 0.28), a.s * (1.2 + i * 0.1), this.clock * 0.6 + i * 0.4, 0, TAU); ctx.stroke(); }
-    else { ctx.strokeStyle = '#aef0ff'; ctx.globalAlpha = 0.35; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(a.x, a.y, a.s * 4, a.s * 1.6, 0, 0, TAU); ctx.stroke(); }
+    const t = this.clock, look = getSkin(skinId);
+    if (prismatic) for (let i = 0; i < 7; i++) { ctx.strokeStyle = hsl2hex(((t * 70 + i * 51) % 360)); ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(2, a.s * 0.18); ctx.beginPath(); ctx.ellipse(a.x, a.y, a.s * (3 + i * 0.28), a.s * (1.2 + i * 0.1), t * 0.6 + i * 0.4, 0, TAU); ctx.stroke(); }
+    else if (frost) { ctx.strokeStyle = '#aef0ff'; ctx.globalAlpha = 0.35; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(a.x, a.y, a.s * 4, a.s * 1.6, 0, 0, TAU); ctx.stroke(); }
+    if (gt >= 1) {
+      ctx.strokeStyle = look.ring; ctx.globalAlpha = 0.28 + gt * 0.05; ctx.lineWidth = Math.max(1.5, a.s * 0.12);
+      ctx.beginPath(); ctx.ellipse(a.x, a.y, a.s * 3.4, a.s * 1.3, 0, 0, TAU); ctx.stroke();
+    }
+    if (gt >= 2) {
+      ctx.strokeStyle = look.ring2; ctx.globalAlpha = 0.5; ctx.lineWidth = Math.max(1.5, a.s * 0.1);
+      ctx.beginPath(); ctx.ellipse(a.x, a.y, a.s * 4.1, a.s * 1.6, t * 0.9, 0, Math.PI * 1.3); ctx.stroke();
+    }
+    if (gt >= 4) {
+      for (let i = 0; i < 3; i++) { ctx.strokeStyle = i % 2 ? look.ring2 : look.ring; ctx.globalAlpha = 0.45; ctx.lineWidth = Math.max(1.5, a.s * 0.1); ctx.beginPath(); ctx.ellipse(a.x, a.y - a.s * (0.4 + i * 0.5), a.s * (3.4 + i * 0.5), a.s * (1.3 + i * 0.2), -t * (0.5 + i * 0.2), 0, TAU * 0.8); ctx.stroke(); }
+      for (let i = 0; i < 7; i++) { const an = t * 1.2 + (i / 7) * TAU; const sx = a.x + Math.cos(an) * a.s * 3.8, sy = a.y - a.s * 1.4 + Math.sin(an) * a.s * 1.5; ctx.fillStyle = i % 2 ? '#ffffff' : look.ring; ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(sx, sy, Math.max(1.5, a.s * 0.14), 0, TAU); ctx.fill(); }
+    }
+    if (gt >= 5 && this.proj(pl.x, 5.6, pl.z, this.pb)) {
+      const h = this.pb; const R = h.s * 2.2;
+      ctx.globalAlpha = 0.95; ctx.strokeStyle = '#fff6c8'; ctx.shadowColor = look.ring; ctx.shadowBlur = 18; ctx.lineWidth = Math.max(2, h.s * 0.16);
+      ctx.beginPath(); ctx.ellipse(h.x, h.y, R, R * 0.32, 0, 0, TAU); ctx.stroke(); ctx.shadowBlur = 0;
+      ctx.strokeStyle = look.ring; ctx.globalAlpha = 0.6; ctx.lineWidth = Math.max(1, h.s * 0.08); ctx.beginPath(); ctx.ellipse(h.x, h.y, R * 1.25, R * 0.4, 0, 0, TAU); ctx.stroke();
+      for (let i = 0; i < 14; i++) { const an = (i / 14) * TAU + t * 0.7; const c0 = Math.cos(an), s0 = Math.sin(an); ctx.globalAlpha = 0.35 + 0.3 * Math.sin(t * 4 + i); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(h.x + c0 * R * 1.05, h.y + s0 * R * 0.34); ctx.lineTo(h.x + c0 * R * 1.55, h.y + s0 * R * 0.5 - R * 0.15); ctx.stroke(); }
+    }
     ctx.restore();
   }
 
-  drawPlayer(pl: any = this.p, skinId: string = this.cfg.skin, crownOn: boolean = this.cfg.crown, forge: any = this.cfg.forge || {}, _pris: boolean = false) {
+  drawPlayer(pl: any = this.p, skinId: string = this.cfg.skin, crownOn: boolean = this.cfg.crown, forge: any = this.cfg.forge || {}, _pris: boolean = false, alpha = 1) {
     const ctx = this.ctx, p = pl;
-    const skin = SKINS[skinId] || SKINS.void;
+    const skin = getSkin(skinId); const gt = gloryTier(skinId);
     const S = p.stance === 'S';
     const core = forge.core as string | undefined, node = forge.node as string | undefined;
     const ring = S ? (core || skin.ring) : (core || '#eafcff');
@@ -1766,7 +2022,7 @@ export class Engine {
     const A = { x: 0, y: 0, s: 0, d: 0 }, K = { x: 0, y: 0, s: 0, d: 0 }, F = { x: 0, y: 0, s: 0, d: 0 };
     const angs = [0.5, 1.05, 1.7, 2.3];
     const blink = p.iframes > 0 && Math.floor(t * 20) % 2 === 0 ? 0.5 : 1;
-    ctx.globalAlpha = blink;
+    ctx.globalAlpha = blink * alpha;
     for (let i = 0; i < 8; i++) {
       const side = i % 2 ? 1 : -1, k = i >> 1;
       const ang = f + side * angs[k];
@@ -1782,7 +2038,8 @@ export class Engine {
       parts.push({ d: K.d, fn: () => {
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         ctx.strokeStyle = hexA(legC, 0.8); ctx.lineWidth = 0.34 * sc;
-        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(kx2, ky2); ctx.lineTo(fx2, fy2); ctx.stroke();
+        if (gt >= 3) { ctx.shadowColor = legC; ctx.shadowBlur = 10 + gt * 2; }
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(kx2, ky2); ctx.lineTo(fx2, fy2); ctx.stroke(); ctx.shadowBlur = 0;
         ctx.strokeStyle = '#050309'; ctx.lineWidth = 0.22 * sc;
         ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(kx2, ky2); ctx.lineTo(fx2, fy2); ctx.stroke();
         ctx.fillStyle = '#000'; ctx.strokeStyle = nodeC; ctx.lineWidth = node ? 2.6 : 1.5;
@@ -1796,9 +2053,9 @@ export class Engine {
       parts.push({ d: A.d, fn: () => {
         // glow
         ctx.globalCompositeOperation = 'lighter';
-        const g = ctx.createRadialGradient(cx, cy, rr * 0.8, cx, cy, rr * 2.6);
-        g.addColorStop(0, hexA(S ? skin.glow : '#bff6ff', S ? 0.45 : 0.7)); g.addColorStop(1, hexA(skin.glow, 0));
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, rr * 2.6, 0, TAU); ctx.fill();
+        const gr = rr * (2.6 + (gt >= 3 ? 0.9 : 0)); const g = ctx.createRadialGradient(cx, cy, rr * 0.8, cx, cy, gr);
+        g.addColorStop(0, hexA(S ? skin.glow : '#bff6ff', S ? 0.45 + (gt >= 3 ? 0.3 : 0) : 0.7)); g.addColorStop(1, hexA(skin.glow, 0));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, gr, 0, TAU); ctx.fill();
         // accretion ring back
         const rot = t * (S ? 2.5 : 0.8) + tilt;
         const rg = ctx.createLinearGradient(cx - rr * 2, cy, cx + rr * 2, cy);

@@ -4,6 +4,7 @@ import { audio } from './audio';
 import { drawBoss, drawBossDeath } from './bossmodels';
 import { hexA } from './creature';
 import { ALL_DEFS, WORLDS, BossDef } from './data';
+import { CUSTOM_REG } from './forgeworlds';
 import { party } from './net';
 import { initMech, mechAnchors } from './mechanics';
 import { newHaz } from './bossai';
@@ -12,12 +13,12 @@ const TAU = Math.PI * 2;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const ease = (k: number) => k * k * (3 - 2 * k);
 const wrapA = (a: number) => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; };
-export const defById = (id: string): BossDef | undefined => ALL_DEFS.find((d) => d.id === id);
+export const defById = (id: string): BossDef | undefined => ALL_DEFS.find((d) => d.id === id) || CUSTOM_REG.get(id);
 const themeIdx = (id: string) => Math.max(0, ALL_DEFS.findIndex((d) => d.id === id));
 
 // =================================================================================== cinematics
 export function startCine(eng: any, kind: 'world' | 'boss' | 'death' | 'storm', o: any = {}) {
-  const dur = kind === 'world' ? 3.2 : kind === 'boss' ? (o.short ? 3.0 : 4.2) : kind === 'death' ? 3.4 : 1.2 + (o.n || 12) * 0.3 + 1.3;
+  const dur = kind === 'world' ? (WORLDS[eng.mechWorld]?.chapter === 3 ? 6.6 : 3.2) : kind === 'boss' ? (o.short ? 3.0 : 4.2) : kind === 'death' ? 3.4 : 1.2 + (o.n || 12) * 0.3 + 1.3;
   eng.cine = { kind, t: 0, dur, skippable: kind !== 'death' || true, evt: {}, ...o };
   eng.keys.clear(); eng.mouseDown = false; eng.tether.on = false; eng.p.tetherLock = false;
   if (kind === 'world') { audio.play('wave'); }
@@ -86,10 +87,33 @@ export function drawCine(eng: any) {
   };
   if (c.kind === 'world') {
     const w = WORLDS[eng.mechWorld]; const a = clamp(t / 0.5, 0, 1) * clamp((c.dur - t) / 0.4, 0, 1);
-    sc(`world ${w.id}  ·  ${w.chapter === 2 ? 'beyond the multiverse' : 'chapter one'}`, W / 2, bar + H * 0.05, Math.max(12, H * 0.022), '#cdb8ff', a, 600, 0.3);
+    sc(`world ${w.id}  ·  ${w.chapter === 3 ? 'chapter three · the origin rift' : w.chapter === 2 ? 'beyond the multiverse' : 'chapter one'}`, W / 2, bar + H * 0.05, Math.max(12, H * 0.022), '#cdb8ff', a, 600, 0.3);
     sc(w.name, W / 2, bar + H * 0.105, Math.max(22, H * 0.058), w.accent, a, 800, 0.12);
     sc(w.mechName, W / 2, H - bar - H * 0.115, Math.max(16, H * 0.034), '#ffd23f', a, 800, 0.15);
     ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.fillStyle = '#e9e6ff'; ctx.font = `${Math.max(12, H * 0.021)}px sans-serif`; wrap(ctx, w.mechDesc, W / 2, H - bar - H * 0.078, Math.min(W * 0.8, 900), Math.max(14, H * 0.027)); ctx.font = `italic ${Math.max(12, H * 0.02)}px sans-serif`; ctx.fillStyle = '#c9a8ff'; ctx.fillText('“' + w.thought + '”', W / 2, bar + H * 0.152); ctx.restore();
+    if (w.chapter === 3) {
+      // animated rift: a crack of light tears open across the sky while fragments of her essence gather
+      const fi = w.id - 25; const ra = clamp(t / 0.6, 0, 1) * clamp((c.dur - t) / 0.5, 0, 1);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const cx = W / 2, top = bar + H * 0.19, bot = H - bar - H * 0.2, open = ease(clamp((t - 0.4) / 2.2, 0, 1));
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (const [lw, al, col] of [[16, 0.12, w.accent], [7, 0.35, w.accent], [2.5, 0.95, '#ffffff']] as any[]) {
+        ctx.strokeStyle = hexA(col, al * ra); ctx.lineWidth = lw; ctx.beginPath();
+        const n = 14; for (let i = 0; i <= n; i++) { const u = i / n; const y = top + (bot - top) * u; const x = cx + Math.sin(u * 9 + fi * 2 + t * 1.2) * (W * 0.012 + open * W * 0.03 * Math.sin(u * Math.PI)); const mid = (top + bot) / 2; const yy = mid + (y - mid) * (0.25 + 0.75 * open); i ? ctx.lineTo(x, yy) : ctx.moveTo(x, yy); }
+        ctx.stroke();
+      }
+      // six essence fragments: those already recovered burn bright, the current one pulses
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * TAU - Math.PI / 2 + t * 0.15; const rx = W * 0.17, ry = H * 0.05; const px = cx + Math.cos(ang) * rx, py = (top + bot) / 2 + Math.sin(ang) * ry;
+        const have = i < fi, cur = i === fi; const pr = (cur ? 0.7 + 0.3 * Math.sin(t * 6) : 1) * (have || cur ? 1 : 0.25);
+        const g = ctx.createRadialGradient(px, py, 0, px, py, H * 0.03 * (cur ? 1.6 : 1)); g.addColorStop(0, hexA(have || cur ? '#ffd9f0' : '#7a6a88', 0.95 * pr * ra)); g.addColorStop(1, hexA('#ff9ad5', 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, H * 0.03 * (cur ? 1.6 : 1), 0, TAU); ctx.fill();
+        if (cur) { ctx.strokeStyle = hexA('#ffffff', 0.5 * ra); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(cx, (top + bot) / 2); ctx.stroke(); }
+      }
+      ctx.restore();
+      ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe0f2'; ctx.font = `italic ${Math.max(12, H * 0.022)}px sans-serif`;
+      wrap(ctx, w.story || '', W / 2, bar + H * 0.2 + H * 0.37, Math.min(W * 0.72, 820), Math.max(15, H * 0.029)); ctx.restore();
+      sc(`essence fragment ${['I', 'II', 'III', 'IV', 'V', 'VI'][fi]} / VI`, W / 2, bar + H * 0.19 + H * 0.31 + H * 0.12, Math.max(12, H * 0.022), '#ff9ad5', a, 700, 0.3);
+    }
   } else if (c.kind === 'boss' && c.boss) {
     const d = c.boss.def; const a = clamp((t - 1.7) / 0.5, 0, 1) * clamp((c.dur - t) / 0.45, 0, 1);
     sc(d.name, W / 2, H - bar - H * 0.095, Math.max(26, H * 0.078), d.color === '#000000' ? '#ffffff' : d.color, a, 800, 0.16);
@@ -99,6 +123,18 @@ export function drawCine(eng: any) {
     ctx.fillStyle = 'rgba(0,0,0,0)';
     sc('pantheon of the singularity', W / 2, bar + H * 0.065, Math.max(18, H * 0.05), '#ffffff', clamp(t / 0.7, 0, 1) * clamp((c.dur - t) / 0.4, 0, 1), 800, 0.2);
     sc(`${c.n} sovereigns descend`, W / 2, bar + H * 0.105, Math.max(12, H * 0.022), '#ff9ad5', clamp(t / 0.9, 0, 1) * clamp((c.dur - t) / 0.4, 0, 1), 600, 0.4);
+  }
+  if (c.kind === 'death' && c.boss && /^w(2[5-9]|30)$/.test(c.boss.def.key)) {
+    // a fragment of her essence rises from the fallen guardian and streaks to the Voidweaver
+    const fi = +c.boss.def.key.slice(1) - 25; const k = clamp((t - c.dur * 0.55) / (c.dur * 0.4), 0, 1);
+    if (k > 0) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const x = W * (0.5 - 0.0 * k), y = H * (0.5 - 0.1 * k) + Math.sin(t * 9) * 4; const r = H * (0.025 + 0.02 * Math.sin(t * 8));
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 5); g.addColorStop(0, 'rgba(255,240,250,0.95)'); g.addColorStop(0.3, 'rgba(255,154,213,0.6)'); g.addColorStop(1, 'rgba(255,154,213,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 5, 0, TAU); ctx.fill();
+      for (let i = 0; i < 10; i++) { const an = t * 2 + i; ctx.fillStyle = 'rgba(255,220,240,0.7)'; ctx.fillRect(x + Math.cos(an) * r * (2 + k * 4), y + Math.sin(an) * r * (2 + k * 4), 3, 3); }
+      ctx.restore();
+      sc(`essence fragment ${['I', 'II', 'III', 'IV', 'V', 'VI'][fi]} / VI recovered`, W / 2, H - bar - H * 0.06, Math.max(14, H * 0.034), '#ff9ad5', k, 800, 0.2);
+    }
   }
   ctx.restore();
   if (c.kind !== 'death' || true) { ctx.save(); ctx.textAlign = 'right'; ctx.font = `${Math.max(10, H * 0.016)}px sans-serif`; ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillText('ENTER / CLICK · SKIP', W - 16, H - bar - 10); ctx.restore(); }
@@ -231,7 +267,7 @@ export function netInit(eng: any) {
   const handler = (from: string, m: any) => {
     if (net.role === 'host') {
       if (m.t === 'in') { let r = eng.remotes.find((x: any) => x.id === from); if (!r) { const mem = party.members.find((x) => x.id === from); if (!mem) return; r = mkRemote(mem); r.max = eng.p.max; r.hp = r.max; eng.remotes.push(r); }
-        if (!r.dead) { r.x = m.x; r.z = m.z; r.vx = m.vx; r.vz = m.vz; r.facing = m.f; r.stance = m.s; r.atk = m.a; r.aim = m.aim; r.walk = m.w; r.moving = m.mv; r.channel = m.a && m.s === 'S'; r.iframes = Math.max(r.iframes, m.inv ? 0.3 : 0); r.dmgMul = 1; } }
+        if (!r.dead) { r.x = m.x; r.z = m.z; r.vx = m.vx; r.vz = m.vz; r.facing = m.f; r.stance = m.s; r.atk = m.a; r.aim = m.aim; r.walk = m.w; r.moving = m.mv; r.channel = m.a && m.s === 'S'; r.iframes = Math.max(r.iframes, m.inv ? 0.3 : 0); r.dmgMul = 1; r.tt = m.tt || null; } }
       else if (m.t === 'ev') { const r = eng.remotes.find((x: any) => x.id === from); if (!r) return; if (m.k === 'yank') { for (const e of eng.enemies) if (!e.dead && e.kind !== 'boss' && Math.hypot(e.x - r.x, e.z - r.z) < 32) { const dx = r.x - e.x, dz = r.z - e.z, d = Math.hypot(dx, dz) || 1; e.kx += dx / d * Math.min(95, d * 3.2); e.kz += dz / d * Math.min(95, d * 3.2); e.stunT = 0.9; e.pulledT = eng.t; } } else if (m.k === 'banish') { const e = eng.enemies.find((x: any) => x.id === m.id); if (e && !e.dead) { if (e.kind === 'boss') { if (!(e.banImm > 0)) { e.frozenT = 5; e.banImm = 14; } } else { e.stasis = true; e.frozenT = 9999; } } } }
       else if (m.t === 'left') { eng.remotes = eng.remotes.filter((x: any) => x.id !== from); }
     } else {
@@ -245,10 +281,10 @@ export function netDestroy(eng: any) { if (eng.netHandler) party.handlers.delete
 
 const R2 = (n: number) => Math.round(n * 100) / 100;
 export function hostSnapshot(eng: any) {
-  const pl = (o: any, id: string) => ({ id, name: o.name, x: R2(o.x), z: R2(o.z), f: R2(o.facing), s: o.stance, hp: Math.round(o.hp), max: o.max, inv: o.iframes > 0 ? 1 : 0, sk: o.skin, cr: o.crown ? 1 : 0, fg: o.forge, pr: o.prismatic ? 1 : 0, w: R2(o.walk), mv: R2(o.moving), ch: o.channel ? 1 : 0 });
+  const pl = (o: any, id: string) => ({ id, name: o.name, x: R2(o.x), z: R2(o.z), f: R2(o.facing), s: o.stance, hp: Math.round(o.hp), max: o.max, inv: o.iframes > 0 ? 1 : 0, sk: o.skin, cr: o.crown ? 1 : 0, fg: o.forge, pr: o.prismatic ? 1 : 0, w: R2(o.walk), mv: R2(o.moving), ch: o.channel ? 1 : 0, tm: eng.teamOf(id), tt: id === 'host' ? (eng.tether.on && eng.tether.target ? [R2(eng.tether.target.o.x), R2(eng.tether.target.o.z)] : 0) : (o.tt ? [R2(o.tt.x), R2(o.tt.z)] : 0) });
   const H = eng.haz;
   return {
-    t: 'snap', st: eng.state, wave: eng.wave, wl: eng.hudWaveLabel(), title: eng.hudTitle(), banner: eng.banner ? { text: eng.banner.text, sub: eng.banner.sub, key: eng.banner.key } : null,
+    t: 'snap', st: eng.isPvp ? 'playing' : eng.state, pw: eng.isPvp ? eng.pvpWinner : null, pv: eng.isPvp ? eng.pvpCounts() : null, rw: eng.wires.map((w: any) => [R2(w.x1), R2(w.z1), R2(w.x2), R2(w.z2), w.k]), wave: eng.wave, wl: eng.hudWaveLabel(), title: eng.hudTitle(), banner: eng.banner ? { text: eng.banner.text, sub: eng.banner.sub, key: eng.banner.key } : null,
     dust: Math.floor(eng.dust), score: Math.round(eng.score), kills: eng.stats.kills, left: eng.enemies.filter((e: any) => !e.dead && e.kind !== 'dummy').length + eng.queue.length, theme: eng.theme, freeze: eng.timeFreeze > 0 ? 1 : 0, boss: eng.bossIntroCount,
     pl: [pl({ ...eng.p, name: party.me.name, skin: eng.cfg.skin, crown: eng.cfg.crown, forge: eng.cfg.forge, prismatic: eng.cfg.prismatic }, 'host'), ...eng.remotes.map((r: any) => pl(r, r.id))],
     en: eng.enemies.filter((e: any) => !e.dead).map((e: any) => ({ id: e.id, k: e.kind, x: R2(e.x), z: R2(e.z), r: e.r, hp: Math.round(e.hp), mx: Math.round(e.max), c: e.color, c2: e.color2, sh: e.shape, ar: e.arms, n: e.name, d: e.def?.id, sp: e.spawnT > 0 ? 1 : 0, fl: e.flash > 0 ? 1 : 0, wob: e.wob, ca: e.boss?.cur ? [e.boss.cur.type, R2(e.boss.cur.t), R2(e.boss.cur.dur)] : 0, st: e.stasis || e.frozenT > 0 ? 1 : 0 })),
@@ -268,13 +304,18 @@ export function hostSnapshot(eng: any) {
       cones: H.cones.map((c: any) => ({ e: { x: R2(c.e.x), z: R2(c.e.z) }, ang: c.ang, half: c.half, len: c.len, t: R2(c.t), tele: c.tele, color: c.color, fired: c.fired })),
       drains: H.drains.map((d: any) => ({ e: { x: R2(d.e.x), z: R2(d.e.z) }, ang: R2(d.ang), t: R2(d.t), tele: d.tele, dur: d.dur, color: d.color })),
     } : null,
-    mech: eng.mech ? { id: eng.mech.id, s: eng.mech.s, o: eng.mech.o } : null,
+    mech: eng.mech ? { id: eng.mech.id, s: eng.mech.s, o: eng.mech.o, t: eng.mech.t, parts: eng.mech.parts ? eng.mech.parts.map((q: any) => ({ id: q.id, s: q.s, o: q.o, t: q.t })) : undefined } : null,
   };
 }
 
 export function applySnapshot(eng: any) {
   const s = eng.snap; if (!s) return; eng.snap = null;
-  eng.state = s.st; eng.wave = s.wave; eng.snapMeta = { wl: s.wl, title: s.title, left: s.left };
+  if (eng.isPvp) {
+    if (!eng.pvpOver) { eng.state = 'playing'; if (s.pw !== null && s.pw !== undefined) { eng.pvpOver = true; eng.pvpWinner = s.pw; eng.state = s.pw === eng.myTeam() ? 'won' : 'lost'; eng.endTimer = 2.5; audio.play(eng.state === 'won' ? 'win' : 'lose'); } }
+    eng.pvpInfo = s.pv;
+  } else eng.state = s.st;
+  eng.wires = (s.rw || []).map((w: any) => ({ x1: w[0], z1: w[1], x2: w[2], z2: w[3], k: w[4] }));
+  eng.wave = s.wave; eng.snapMeta = { wl: s.wl, title: s.title, left: s.left };
   if (s.banner && (!eng.banner || eng.banner.key !== s.banner.key)) eng.banner = { ...s.banner, t: 2.4 };
   eng.dust = s.dust; eng.score = s.score; eng.stats.kills = s.kills; eng.theme = s.theme; eng.timeFreeze = s.freeze ? 1 : 0;
   const byId = new Map(eng.enemies.map((e: any) => [e.id, e]));

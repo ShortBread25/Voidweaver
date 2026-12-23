@@ -12,6 +12,8 @@ const segD = (px: number, pz: number, x1: number, z1: number, x2: number, z2: nu
 export const LABELS: Record<string, string> = { haste: 'HASTE', mend: 'MEND', over: 'OVERDRIVE', curse: 'CURSE', frail: 'FRAIL' };
 
 export function initMech(eng: any, id: string) {
+  // Chapter 3 worlds fuse two hazards: "a+b" runs both mechanics side by side
+  if (id.includes('+')) return { id, t: 0, o: [], s: {}, parts: id.split('+').map((p) => initMech(eng, p)) };
   const m: any = { id, t: 0, o: [], s: {} };
   switch (id) {
     case 'nebula': m.o = ringPos(4, 22, 0.7).map((p, i) => ({ ...p, r: 7.5, vx: rnd(-2, 2), vz: rnd(-2, 2), charge: i === 0 ? 0.55 : rnd(0, 0.3), burn: 0 })); break;
@@ -44,12 +46,15 @@ export function initMech(eng: any, id: string) {
 
 export function mechAnchors(eng: any): { x: number; z: number }[] {
   const m = eng.mech; if (!m) return [];
+  if (m.parts) { const out: any[] = []; for (const part of m.parts) { eng.mech = part; out.push(...mechAnchors(eng)); } eng.mech = m; return out; }
   if (['hulls', 'prism', 'lens', 'windmill', 'magnet', 'eclipse', 'constellation'].includes(m.id)) return m.o;
   return [];
 }
 
 export function updateMech(eng: any, dt: number) {
-  const m = eng.mech; if (!m) return; m.t += dt;
+  const m = eng.mech; if (!m) return;
+  if (m.parts) { for (const part of m.parts) { eng.mech = part; updateMech(eng, dt); } eng.mech = m; m.t += dt; return; }
+  m.t += dt;
   const pls = eng.allPlayers(); const alive = () => eng.enemies.filter((e: any) => !e.dead && e.spawnT <= 0 && e.kind !== 'dummy');
   const hurtE = (e: any, amt: number) => eng.harmE(e, e.kind === 'boss' ? amt * 0.4 : amt);
   switch (m.id) {
@@ -226,7 +231,8 @@ export function updateMech(eng: any, dt: number) {
 
 // ---------------------------------------------------------------------------- drawing
 export function drawMechGround(eng: any) {
-  const m = eng.mech; if (!m) return; const ctx = eng.ctx;
+  const m = eng.mech; if (!m) return;
+  if (m.parts) { for (const part of m.parts) { eng.mech = part; drawMechGround(eng); } eng.mech = m; return; } const ctx = eng.ctx;
   const disc = (x: number, z: number, r: number, color: string, fa: number, sa: number, lw = 2) => { ctx.fillStyle = hexA(color, fa); eng.fillPoly3(eng.circlePts(x, z, r, 40), 0.06); ctx.strokeStyle = hexA(color, sa); ctx.lineWidth = lw; ctx.beginPath(); eng.strokeLine3(eng.circlePts(x, z, r, 40), 0.07, true); ctx.stroke(); };
   const line = (pts: number[][], color: string, w: number, a: number, y = 0.1) => { ctx.strokeStyle = hexA(color, a); ctx.lineWidth = w; ctx.beginPath(); eng.strokeLine3(pts, y); ctx.stroke(); };
   const t = eng.clock;
@@ -256,7 +262,8 @@ export function drawMechGround(eng: any) {
 }
 
 export function drawMechItems(eng: any, items: any[]) {
-  const m = eng.mech; if (!m) return; const ctx = eng.ctx; const A = { x: 0, y: 0, s: 0, d: 0 };
+  const m = eng.mech; if (!m) return;
+  if (m.parts) { for (const part of m.parts) { eng.mech = part; drawMechItems(eng, items); } eng.mech = m; return; } const ctx = eng.ctx; const A = { x: 0, y: 0, s: 0, d: 0 };
   const sprite = (x: number, y: number, z: number, fn: (px: number, py: number, s: number) => void) => { if (!eng.proj(x, y, z, A)) return; const c = { x: A.x, y: A.y, s: A.s, d: A.d }; items.push({ d: c.d, fn: () => fn(c.x, c.y, c.s) }); };
   const t = eng.clock;
   switch (m.id) {

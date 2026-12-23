@@ -24,6 +24,7 @@ export interface BossDef {
   death: DeathKind;
   lore: string;
   key: string; // profile.stars key for Archive unlocks
+  model?: string; // draw with another boss's model (Forge of Worlds custom bosses)
 }
 
 export interface WorldDef {
@@ -35,7 +36,8 @@ export interface WorldDef {
   planet: string;
   boss: BossDef;
   lock: Stance;
-  chapter: 1 | 2;
+  chapter: 1 | 2 | 3;
+  story?: string; // Chapter 3 cutscene narration
   mech: string;
   mechName: string;
   mechDesc: string;
@@ -81,10 +83,10 @@ const bd = (
   attacks: AttackType[], entrance: Entrance, death: DeathKind, lore: string, lock?: Stance,
 ): BossDef => ({ id, key, name, title, color, color2, hp, speed, size, attacks, shape: 'orb', arms: 8, entrance, death, lore, lock });
 
-type W = [string, string, string, string, string, string, Stance, string, string, string, string];
+type W = [string, string, string, string, string, string, Stance, string, string, string, string, string?];
 const wd = (id: number, w: W, boss: BossDef): WorldDef => ({
-  id, name: w[0], sub: w[1], sky: [w[2], w[3]], accent: w[4], planet: w[5], lock: w[6], chapter: id <= 12 ? 1 : 2,
-  mech: w[7], mechName: w[8], mechDesc: w[9], thought: w[10], boss,
+  id, name: w[0], sub: w[1], sky: [w[2], w[3]], accent: w[4], planet: w[5], lock: w[6], chapter: id <= 12 ? 1 : id <= 24 ? 2 : 3,
+  mech: w[7], mechName: w[8], mechDesc: w[9], thought: w[10], story: w[11], boss,
 });
 
 export const WORLDS: WorldDef[] = [
@@ -137,6 +139,25 @@ export const WORLDS: WorldDef[] = [
     bd('b23', 'w23', 'Clockwork Titan Aeon', 'Mainspring of the Multiverse', '#7affe0', '#0a3a3a', 3.3, 3.4, 7.2, ['clockhands', 'rewind', 'shockslam'], 'slam', 'fracture', 'The mainspring of everything, wound by no one. It would very much like you to stop interrupting.')),
   wd(24, ['Cradle of the Constellation', 'Where the pieces wait', '#02020a', '#1a0a3a', '#ffffff', '#b36bff', 'S', 'constellation', 'Rotating Constellation Lasers', 'Star nodes are linked by rotating laser lines that sweep the entire cradle.', 'The shards are all here. I can hear her. One last breath to hold.'],
     bd('b24', 'w24', 'Constellation Colossus', 'Guardian of the Broken Sky', '#ffffff', '#2a1a5a', 3.4, 3.8, 7.4, ['stringweb', 'gravwells', 'stardrain', 'crossbeam'], 'unfurl', 'shatter', 'It is the shape her shattering left behind: a giant made of her missing light.')),
+  // ---------------- Chapter 3 : The Origin Rift (Worlds 25-30) — mechanics are fused pairs of earlier hazards
+  wd(25, ['Fractured Gate', 'The first wound in the sky', '#12020a', '#3a0a2a', '#ff5a7a', '#a01a4a', 'M', 'portal+jets', 'Rift Gates & Quasar Jets', 'Paired wormhole gates teleport everything — while alternating quasar jets cut lanes across the arena. Ambush through the gates, never stand in a lane.', 'The sky is torn here, edges still hot. Her first fragment glows beyond the gate.',
+    'The Disruption struck here first. A wound the size of a galaxy still bleeds light, and in the wound — a single warm thread of her. Fragment I of VI.'],
+    bd('b25', 'w25', 'Riftwarden Anathema', 'Keeper of the First Wound', '#ff6a8a', '#3a0014', 3.5, 4, 7.4, ['rift', 'jetpair', 'shockslam', 'crossbeam'], 'rift', 'fracture', 'It was a gatekeeper once. Now it only guards the scar, and it will not let anything heal.')),
+  wd(26, ['Wake of the Disruption', 'The shockwave never stopped', '#02121a', '#0a3a4a', '#4affd8', '#1a8a7a', 'S', 'pulsar+decay', 'Pulsar Wake & Decaying Sectors', 'Pulsar beams sweep a floor that rots into void sector by sector. Time your crossings and keep moving to solid ground.', 'The wave that scattered her is still travelling. I can surf it to the next shard.',
+    'Here the shockwave is frozen mid-crest: a tsunami of broken time. Fragment II of VI hums at its heart, singing a lullaby I almost remember.'],
+    bd('b26', 'w26', 'The Echo Behemoth', 'Wavefront That Never Fades', '#5affe0', '#023a3a', 3.6, 4.2, 7.6, ['tidalwave', 'shockslam', 'maelstrom', 'prismfan'], 'slam', 'implode', 'It is the Disruption\u2019s echo given a body: a wall of sound that learned hunger.')),
+  wd(27, ['Architect\u2019s Scaffold', 'Someone built this wound', '#0a0a14', '#1a1a38', '#ffd86a', '#8a7a3a', 'M', 'strings+windmill', 'Cosmic Strings & Glass Blades', 'Sliding strings and spinning glass blades share one lattice. Slip the gaps — or tether a hub and slingshot through.', 'Scaffolding. Straight lines. Nothing in nature does this. Something built the wound.',
+    'Gold beams and measured angles frame the rift: a construction site for a catastrophe. Fragment III of VI is pinned to the blueprint like a butterfly.'],
+    bd('b27', 'w27', 'Surveyor of Ruin', 'Measures Worlds Before It Cuts Them', '#ffe08a', '#2a2208', 3.7, 3.8, 7.6, ['stringweb', 'crossbeam', 'mirrors', 'bonespears'], 'beam', 'shatter', 'It carries a ruler the length of a universe. The Voidweaver is, apparently, within tolerance.')),
+  wd(28, ['Eventide Abyss', 'Even the dark flinches', '#000008', '#10042a', '#9a7aff', '#4a2aaa', 'S', 'eclipse+rewind', 'Eclipse Flares & Rewind Zones', 'Solar flares scorch the abyss while rewind zones yank you back two seconds. Hide behind pillars; never fight inside a pulse.', 'The dark has a bottom, and it is afraid of what is down there with her.',
+    'Light has a curfew here, and time has a rewind button nobody asked for. Fragment IV of VI drifts in the black like a lantern someone dropped.'],
+    bd('b28', 'w28', 'Nyx-Reliquary', 'Hollow Saint of Eventide', '#b8a0ff', '#12062e', 3.8, 4, 7.8, ['silence', 'stardrain', 'devour', 'rewind'], 'unfurl', 'implode', 'A cathedral-sized shroud that holds a stolen piece of light, and prays to it, and eats it a little every night.')),
+  wd(29, ['Hollow Constellation', 'Her light, dimmed to a whisper', '#08020f', '#2a0a3a', '#ff9ad5', '#aa3a8a', 'M', 'constellation+magnet', 'Star-Lasers & Magnetic Flux', 'Rotating constellation lasers sweep through reversing magnetic poles. Anchor to a pylon and ride the flux.', 'Almost all of her. I can feel her heartbeat in the lasers. One shard remains.',
+    'Five fragments burn in my web, and a sixth star hangs ahead — but it is wearing her shape wrong. Fragment V of VI lies beneath a decoy.'],
+    bd('b29', 'w29', 'The Hollow Twin', 'Echo Wearing Her Silhouette', '#ff9ad5', '#3a0a28', 3.9, 4.4, 8, ['stringweb', 'freezetime', 'sealbreak', 'satellites'], 'rift', 'fracture', 'The Disruption\u2019s forgery. It learned her shape from the shards and has been wearing it badly ever since.')),
+  wd(30, ['The Origin Rift', 'Where she waits', '#05000f', '#3a1050', '#ffffff', '#ff9ad5', 'S', 'edge+constellation', 'Collapsing Edge & Star-Lasers', 'The rim of reality crumbles inward while constellation lasers sweep the cradle. The final arena of the saga — there is no safe ground.', 'The last shard. The wound at the heart of it all. I am coming, love.',
+    'The Origin Rift: the exact point where the Disruption began. Everything I have gathered pulls toward it. Fragment VI of VI — and beyond it, her.'],
+    bd('b30', 'w30', 'Rift Sovereign Omega-Null', 'The Wound Itself', '#ffffff', '#3a0a4a', 4.2, 4.4, 8.2, ['rift', 'sealbreak', 'freezetime', 'stardrain', 'crossbeam'], 'beam', 'implode', 'Not a creature. The place where the cosmos was cut, grown a body out of spite. Behind it, something still sings.')),
 ];
 
 export const GREY_SPIDER: BossDef = bd('grey', 'grey', 'The Grey Hole Spider', 'Neither Light Nor Dark', '#c7c9d1', '#33343b', 2.4, 4.6, 7.4,
@@ -165,25 +186,41 @@ export const ENTITY: BossDef = bd('t10', 't10', 'Singularity Arachnid', 'ENTITY 
 
 /** Everything the Astral Archive can list, in display order. */
 export const ARCHIVE: { group: string; def: BossDef; world?: number }[] = [
-  ...WORLDS.map((w, i) => ({ group: w.chapter === 1 ? 'Chapter 1 · Worlds' : 'Chapter 2 · Beyond the Multiverse', def: w.boss, world: i })),
+  ...WORLDS.slice(0, 24).map((w, i) => ({ group: w.chapter === 1 ? 'Chapter 1 · Worlds' : 'Chapter 2 · Beyond the Multiverse', def: w.boss, world: i })),
   ...TYRANTS.map((d) => ({ group: 'Menu Tyrants', def: d })),
   { group: 'Menu Tyrants', def: ENTITY },
   { group: 'Endings', def: GREY_SPIDER },
   { group: 'Endings', def: FROST_SPIDER },
   { group: 'Endings', def: RELEASER },
+  ...WORLDS.slice(24).map((w, i) => ({ group: 'Chapter 3 · The Origin Rift', def: w.boss, world: 24 + i })),
 ];
 
 export const ALL_DEFS: BossDef[] = ARCHIVE.map((a) => a.def);
 
 // -------------------------------------------------------------------- lore
 export const PROLOGUE = [
-  'Before the First Singularity broke, there were two.',
-  'A pair of primordial spiders, woven from the same black hole. One thread. Two hearts.',
-  'Then the First Singularity shattered, and the cosmos tore into twenty-four collapsing realities.',
-  'Her essence scattered across them — a constellation of shards, each one still singing.',
-  'You are the Voidweaver. You hop between dying worlds, following her signal as it grows louder.',
-  'At the Edge of Everything waits a wall no single weaver can breach. You need an equal. You need her.',
-  'Weave on, Voidweaver. The Shattered Constellation is calling.',
+  'Once, in the quiet before the stars had names, two cosmic spiders orbited one another in love and harmony.',
+  'Two black holes. One thread. Their silk wove the first constellations, and every world in the sky hummed in tune with their dance.',
+  'Then the sky screamed. A violent cosmic Disruption tore across the heavens, and the harmony broke.',
+  'It struck her. Her radiant essence burst into a thousand fragments and was scattered across the planets of the multiverse.',
+  'You are the Voidweaver, the one who was left behind. You carry her last thread, and it is pulling you from world to world.',
+  'Reclaim every fragment. Follow her signal across the dying realms, through the Edge, and beyond it.',
+  'Weave on, Voidweaver. She is out there, and she is calling.',
+];
+
+export const CH3_INTRO = [
+  'Chapter 3 — The Origin Rift',
+  'Beyond the Cradle, the Disruption left a wound in the sky. Six rift worlds ring it, each holding the last of her essence.',
+  'The air itself has teeth. Whatever tore her apart is not finished.',
+];
+
+export const ORIGIN_FINALE = [
+  'The Rift Sovereign unravels, and the last fragment of her essence rises out of it, warm and bright.',
+  'The scattered light finds the Voidweaver\u2019s web. Thread by thread, shard by shard, the radiant constellation re-forms.',
+  'She is whole. Two black holes, one thread, orbiting once more in love and harmony.',
+  'BINARY SINGULARITY UNLOCKED — two orbiting spider cores, fighting in perfect sync.',
+  'Then a signal rolls in from past the Origin Rift: ancient, patient, geometric. THE ARCHITECTS OF THE DISRUPTION.',
+  'The sky tears open onto a new frontier. This was never an accident. The saga continues\u2026',
 ];
 
 export const ENDING_LINES = {

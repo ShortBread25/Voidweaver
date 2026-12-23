@@ -6,8 +6,8 @@ export interface Profile {
   skins: string[];
   skin: string;
   powers: string[]; // 'slash'
-  endings: { grey: boolean; all: boolean; frost?: boolean; release?: boolean };
-  progress: number; // worlds cleared (0..12)
+  endings: { grey: boolean; all: boolean; frost?: boolean; release?: boolean; origin?: boolean };
+  progress: number; // worlds cleared (0..30)
   stars: Record<string, number>; // best star per key (w1..w12, t1..t9, grey, all)
   crown: boolean;
   crownOn: boolean;
@@ -29,6 +29,11 @@ export interface Profile {
   anomaly?: boolean;
   seenPrologue?: boolean;
   refund?: number;
+  // ---- v2.2 additions (optional so v2.1 .json saves still load)
+  binary?: boolean; // Binary Singularity form (unlocked at the climax of World 30)
+  binaryOn?: boolean;
+  shopReroll?: { slot: number; n: number };
+  forgeBosses?: { name: string; code: string }[]; // Forge of Worlds saved boss codes
 }
 
 export interface Settings {
@@ -84,6 +89,7 @@ const sanitize = (p: any): Profile => {
   if (!Array.isArray(merged.forgeOwned)) merged.forgeOwned = [];
   merged.forge = { ...(p?.forge || {}) };
   merged.rushBest = { ...(p?.rushBest || {}) };
+  if (!Array.isArray(merged.forgeBosses)) merged.forgeBosses = [];
   if (typeof p?.seenPrologue !== 'boolean') merged.seenPrologue = true; // old saves never see the prologue again
   // Hawking Detonation was removed in v3: refund anything spent on its amplifier
   const hk = merged.upgrades.hawking || 0;
@@ -137,7 +143,7 @@ export const getCurrentName = (): string | null => localStorage.getItem(K_CURREN
 export const clearCurrent = () => localStorage.removeItem(K_CURRENT);
 
 export const exportProfile = (p: Profile) => {
-  const blob = new Blob([JSON.stringify({ game: 'VOIDWEAVER', version: 3, profile: p }, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ game: 'VOIDWEAVER', version: 4, profile: p }, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

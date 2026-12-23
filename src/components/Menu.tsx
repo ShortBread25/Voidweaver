@@ -80,12 +80,12 @@ export function MenuBackground({ tyrant }: { tyrant: BossDef | null }) {
 const fmt = (s?: number) => (s ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '—');
 
 export default function Menu({
-  profile, onUpdate, onStory, onWorlds, onEndless, onTutorial, onLeaderboard, onCollection, onAccounts, onTyrant, onFinale, onFinale2, onRush, onArchive, onParty, onShop, onPrologue,
+  profile, onUpdate, onStory, onWorlds, onEndless, onTutorial, onLeaderboard, onCollection, onAccounts, onTyrant, onFinale, onFinale2, onRush, onArchive, onParty, onShop, onPrologue, onCosmetics, onForgeWorlds,
 }: {
   profile: Profile; onUpdate: (fn: (p: Profile) => Profile) => void;
   onStory: () => void; onWorlds: () => void; onEndless: () => void; onTutorial: () => void; onLeaderboard: () => void;
   onCollection: () => void; onAccounts: () => void; onTyrant: (idx: number) => void; onFinale: () => void; onFinale2: () => void;
-  onRush: (n: 12 | 24) => void; onArchive: () => void; onParty: (intent: 'host' | 'join') => void; onShop: () => void; onPrologue: () => void;
+  onRush: (n: 12 | 24) => void; onArchive: () => void; onParty: (intent: 'host' | 'join') => void; onShop: () => void; onPrologue: () => void; onCosmetics: () => void; onForgeWorlds: () => void;
 }) {
   const unlocked = profile.endings.grey || profile.endings.all;
   const entityOpen = profile.crown || !!profile.anomaly;
@@ -99,8 +99,8 @@ export default function Menu({
     if (n < 9) onUpdate((p) => ({ ...p, tyrantIdx: n }));
   };
   const progress = profile.progress;
-  const nextWorld = Math.min(progress, 23);
-  const done = progress >= 24;
+  const nextWorld = Math.min(progress, 29);
+  const done = progress >= 30;
   const tBest = def ? profile.stars[ty === 9 ? 't10' : 't' + (ty + 1)] || 0 : 0;
   const plusReady = !!profile.plusUnlocked || (progress >= 12 && profile.stardust >= PLUS_UNLOCK_DUST);
   const bossMsg = (
@@ -132,7 +132,7 @@ export default function Menu({
         <div className="flex w-full max-w-md flex-col gap-3 pb-8">
           <div>
             <div className="font-display text-5xl font-black leading-none text-transparent bg-clip-text bg-gradient-to-b from-white via-fuchsia-200 to-violet-500 drop-shadow-[0_0_24px_rgba(179,107,255,0.7)] md:text-6xl">VOID<br />WEAVER</div>
-            <div className="mt-2 text-xs text-violet-300/80">The Shattered Constellation — twenty-four worlds, one lost twin, one Edge to breach.</div>
+            <div className="mt-2 text-xs text-violet-300/80">The Shattered Constellation — thirty worlds, one scattered love, one Origin Rift to close.</div>
           </div>
           <button onClick={onAccounts} className="flex w-fit cursor-pointer flex-wrap items-center gap-2 rounded-full border border-violet-400/40 bg-black/60 px-3 py-1.5 text-xs hover:bg-violet-900/50">
             <span className="text-lg">🕷</span><span className="font-display font-bold text-fuchsia-200">{profile.name}</span>
@@ -141,7 +141,7 @@ export default function Menu({
             <span className="text-white/50">· switch / import ▾</span>
           </button>
           <StarSelect value={profile.star} onChange={(n) => onUpdate((p) => ({ ...p, star: n }))} />
-          <Btn variant="primary" onClick={onStory}>▶ {done ? 'Replay Story · World 1' : progress > 0 ? `Continue · World ${nextWorld + 1}${nextWorld >= 12 ? ' · Ch.2' : ''}` : 'Story Mode · World 1'}</Btn>
+          <Btn variant="primary" onClick={onStory}>▶ {done ? 'Replay Story · World 1' : progress > 0 ? `Continue · World ${nextWorld + 1}${nextWorld >= 24 ? ' · Ch.3' : nextWorld >= 12 ? ' · Ch.2' : ''}` : 'Story Mode · World 1'}</Btn>
           <div className="grid grid-cols-2 gap-2">
             <Btn onClick={onWorlds}>World Select</Btn>
             <Btn onClick={onEndless}>∞ Abyssal Loop</Btn>
@@ -163,6 +163,10 @@ export default function Menu({
             <Btn variant="primary" className="!py-4" onClick={() => onParty('join')}>⇄ JOIN PARTY</Btn>
           </div>
           <div className="grid grid-cols-2 gap-2">
+            <Btn variant="primary" className="!border-fuchsia-300/60 !py-3" onClick={onCosmetics}>✦ COSMETIC SHOP</Btn>
+            <Btn variant="danger" className="!py-3" onClick={onForgeWorlds}>⚒ THE FORGE OF WORLDS</Btn>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
             <Btn small onClick={onShop}>🕷 Spider Shop</Btn>
             <Btn small variant={plusReady ? 'gold' : 'default'} onClick={onShop}>🕷✦ Spider Shop+ {plusReady ? '' : '🔒'}</Btn>
           </div>
@@ -178,11 +182,14 @@ export default function Menu({
             <Btn small variant="ghost" onClick={onPrologue}>▶ Replay Prologue</Btn>
             <Btn small variant="ghost" onClick={() => exportProfile(profile)}>⬇ Export Save</Btn>
           </div>
+          {profile.endings.origin && (
+            <div className="rounded-lg border border-amber-300/40 bg-amber-900/20 px-3 py-2 text-[11px] text-amber-100/90">📡 <b className="font-display">Incoming signal</b> — The Architects of the Disruption have opened a new frontier. Chapter 4 awaits in a future update.</div>
+          )}
           {!unlocked && (
             <div className="text-[11px] text-white/40">☠ The 9 Menu Tyrants awaken once you complete either ending after World 12.</div>
           )}
           <div className="text-[11px] text-white/35">
-            Endings: Grey Hole {profile.endings.grey ? '✔' : '—'} · Spider Slash {profile.endings.all ? '✔' : '—'} · Everfrost {profile.endings.frost ? '✔' : '—'} · Releaser {profile.endings.release ? '✔' : '—'} · Best loop wave {profile.bestLoop} · {profile.crown ? '👑 Golden Collapse Crown' : 'no crown yet'}{profile.prismatic ? ' · 🌈 Prismatic' : ''}
+            Endings: Origin Rift {profile.endings.origin ? '✔' : '—'} · Grey Hole {profile.endings.grey ? '✔' : '—'} · Spider Slash {profile.endings.all ? '✔' : '—'} · Everfrost {profile.endings.frost ? '✔' : '—'} · Releaser {profile.endings.release ? '✔' : '—'} · Best loop wave {profile.bestLoop} · {profile.crown ? '👑 Golden Collapse Crown' : 'no crown yet'}{profile.prismatic ? ' · 🌈 Prismatic' : ''}
           </div>
         </div>
         <div className="flex flex-1 items-end justify-center md:items-end md:justify-end md:pb-8">{bossMsg}</div>

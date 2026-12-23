@@ -62,6 +62,18 @@ export default function GameView({
             {h.party > 1 && <div className="mt-0.5 font-display text-[10px] text-cyan-200">⚔ PARTY · {h.party} VOIDWEAVERS</div>}
           </div>
 
+          {h.pvp && (
+            <div className="absolute left-1/2 top-3 -translate-x-1/2 text-center">
+              <div className="flex items-center gap-3 font-display text-sm font-black">
+                <div className={`rounded-md border px-3 py-1 ${h.pvp.myTeam === 0 ? 'border-cyan-200 shadow-[0_0_14px_#4ad8ff]' : 'border-cyan-400/40'} bg-cyan-900/50 text-cyan-100`}>TEAM A · {h.pvp.a}</div>
+                <div className="text-white/60">VS</div>
+                <div className={`rounded-md border px-3 py-1 ${h.pvp.myTeam === 1 ? 'border-rose-200 shadow-[0_0_14px_#ff5a7a]' : 'border-rose-400/40'} bg-rose-900/50 text-rose-100`}>{h.pvp.b} · TEAM B</div>
+              </div>
+              {h.pvp.count > 0 && <div className="mt-3 font-display text-6xl font-black text-white drop-shadow-[0_0_20px_#fff]">{Math.ceil(h.pvp.count)}</div>}
+              {h.pvp.down && <div className="mt-2 font-display text-sm text-rose-300">☠ ELIMINATED — spectating your team</div>}
+              <div className="mt-1 text-[10px] text-white/50">You are Team {h.pvp.myTeam === 0 ? 'A' : 'B'} · equalised loadouts · F to tether, J / click to attack</div>
+            </div>
+          )}
           {/* top-right info */}
           {!isTut && (
             <div className="absolute right-4 top-14 text-right">

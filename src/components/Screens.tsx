@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { WORLDS, SKINS, ALL_SHOP, STAR_INFO, FORGE, ENDING_LINES, FORGE_ALL } from '../game/data';
 import { LeaderEntry, Profile, importProfileFile, exportProfile } from '../game/save';
+import { getSkin, isGlory, gloryTier, GLORY_TIERS } from '../game/cosmetics';
 import { Btn, Panel, Stars } from './ui';
 import { audio } from '../game/audio';
 
@@ -75,7 +76,7 @@ export function ProfileScreen({
                 <div key={n} className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ${n === current ? 'border-fuchsia-300 bg-fuchsia-900/30' : 'border-white/10 bg-white/5'}`}>
                   <div>
                     <div className="font-display text-sm font-bold">{n}{n === current && <span className="ml-2 text-[10px] text-fuchsia-300">ACTIVE</span>}</div>
-                    <div className="text-[11px] text-white/60">Worlds {p.progress}/24 · ✧ {Math.floor(p.stardust)} · {p.endings.grey || p.endings.all ? 'Endings ' + (+p.endings.grey + +p.endings.all) + '/2' : 'story in progress'}</div>
+                    <div className="text-[11px] text-white/60">Worlds {p.progress}/30 · ✧ {Math.floor(p.stardust)} · {p.endings.grey || p.endings.all ? 'Endings ' + (+p.endings.grey + +p.endings.all) + '/2' : 'story in progress'}</div>
                   </div>
                   <div className="flex gap-1.5">
                     <Btn small variant="primary" onClick={() => onSelect(n)}>Login</Btn>
@@ -130,6 +131,8 @@ export function WorldSelect({ profile, onPick, onBack }: { profile: Profile; onP
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{WORLDS.filter((w) => w.chapter === 1).map(card)}</div>
       <div className="mt-2 font-display text-xs uppercase tracking-[0.3em] text-fuchsia-300/90">Chapter 2 · Beyond the Multiverse {profile.progress < 12 && <span className="text-white/40">— clear World 12 to begin</span>}</div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{WORLDS.filter((w) => w.chapter === 2).map(card)}</div>
+      <div className="mt-2 font-display text-xs uppercase tracking-[0.3em] text-pink-300/90">Chapter 3 · The Origin Rift {profile.progress < 24 && <span className="text-white/40">— clear World 24 to begin</span>}</div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{WORLDS.filter((w) => w.chapter === 3).map(card)}</div>
       <div><Btn onClick={onBack}>◀ Back</Btn></div>
     </Backdrop>
   );
@@ -169,6 +172,25 @@ export function Collection({ profile, onUpdate, onBack }: { profile: Profile; on
                 </div>
               );
             })}
+            {profile.skins.filter(isGlory).map((id) => {
+              const s = getSkin(id); const T = GLORY_TIERS[gloryTier(id)];
+              return (
+                <div key={id} className={`flex items-center justify-between gap-2 rounded-lg border p-3 ${profile.skin === id ? 'border-fuchsia-300 bg-fuchsia-900/30' : 'border-white/10 bg-white/5'}`} style={{ borderColor: profile.skin === id ? undefined : T.color + '55' }}>
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-full border-2" style={{ background: '#000', borderColor: s.ring, boxShadow: `0 0 14px ${s.glow}` }} />
+                    <div><div className="font-display text-sm font-bold" style={{ color: T.color }}>{s.name}</div><div className="text-[11px] text-white/60">{s.desc}</div></div>
+                  </div>
+                  <Btn small variant={profile.skin === id ? 'primary' : 'default'} onClick={() => onUpdate((p) => ({ ...p, skin: id }))}>{profile.skin === id ? 'Equipped' : 'Equip'}</Btn>
+                </div>
+              );
+            })}
+            <div className={`flex items-center justify-between gap-2 rounded-lg border p-3 ${profile.binary && profile.binaryOn !== false ? 'border-pink-300 bg-pink-900/20' : 'border-white/10 bg-white/5'}`}>
+              <div>
+                <div className="font-display text-sm font-bold text-pink-200">✦ Binary Singularity (dual-core)</div>
+                <div className="text-[11px] text-white/60">{profile.binary ? 'Her light orbits beside you — a second spider core that fires and crushes in sync (+55% damage).' : '🔒 Reunite with her at the climax of World 30 · The Origin Rift.'}</div>
+              </div>
+              <Btn small disabled={!profile.binary} onClick={() => onUpdate((p) => ({ ...p, binaryOn: p.binaryOn === false }))}>{profile.binary && profile.binaryOn !== false ? 'On' : 'Off'}</Btn>
+            </div>
             <div className={`flex items-center justify-between gap-2 rounded-lg border p-3 ${profile.crown && profile.crownOn ? 'border-amber-300 bg-amber-900/20' : 'border-white/10 bg-white/5'}`}>
               <div>
                 <div className="font-display text-sm font-bold text-amber-300">👑 Golden Collapse Crown</div>
@@ -195,7 +217,7 @@ export function Collection({ profile, onUpdate, onBack }: { profile: Profile; on
           <div className="font-display text-sm text-cyan-200">Powers</div>
           <div className={`mt-2 rounded-lg border p-3 ${hasSlash ? 'border-amber-300 bg-amber-900/20' : 'border-white/10 bg-white/5'}`}>
             <div className="font-display text-sm font-bold">{hasSlash ? '⚡' : '🔒'} Spider Slash Maxilla (R)</div>
-            <div className="text-[11px] text-white/60">{hasSlash ? 'Freeze reality, snap the mandibles, tear open the rift. Infinite damage. Charges by dealing damage. Disabled on 4★.' : 'Beat “Fight all 12 bosses at once” after World 12.'}</div>
+            <div className="text-[11px] text-white/60">{hasSlash ? 'Freeze reality, snap the mandibles, tear open the rift: every enemy and boss loses 50% of its max HP and is stunned. Charges by dealing damage. Disabled on 4★.' : 'Beat “Fight all 12 bosses at once” after World 12.'}</div>
           </div>
           <div className={`mt-2 rounded-lg border p-3 ${hasBan ? 'border-cyan-300 bg-cyan-900/20' : 'border-white/10 bg-white/5'}`}>
             <div className="font-display text-sm font-bold">{hasBan ? '❄' : '🔒'} The Banished (E)</div>
@@ -291,7 +313,7 @@ export function EndingChoice({ profile, onPick, onChapter2, onBack }: { profile:
         <div className="flex flex-col rounded-2xl border border-rose-300/40 bg-gradient-to-b from-rose-900/30 to-black/60 p-5">
           <div className="text-5xl">☠</div>
           <div className="mt-2 font-display text-xl font-black text-rose-100">Fight All 12 Bosses at Once</div>
-          <div className="mt-2 flex-1 text-sm text-rose-100/80">Every world's guardian, one arena. Survive to unlock <b>Spider Slash Maxilla (R)</b>: freeze the screen in negative colours, snap cosmic mandibles across the viewport, tear a chromatic rift and deal infinite damage.</div>
+          <div className="mt-2 flex-1 text-sm text-rose-100/80">Every world's guardian, one arena. Survive to unlock <b>Spider Slash Maxilla (R)</b>: freeze the screen in negative colours, snap cosmic mandibles across the viewport, tear a chromatic rift and rip away 50% of every enemy's and boss's health.</div>
           <div className="mt-2 text-xs text-rose-200/60">{profile.endings.all ? '✔ Already completed' : 'Not yet completed'}</div>
           <Btn className="mt-3" variant="danger" onClick={() => onPick('all')}>Unleash the Twelve</Btn>
         </div>
@@ -306,7 +328,7 @@ export function EndingChoice({ profile, onPick, onChapter2, onBack }: { profile:
   );
 }
 
-export function EndingChoice2({ profile, onPick, onBack }: { profile: Profile; onPick: (k: 'frost' | 'release') => void; onBack: () => void }) {
+export function EndingChoice2({ profile, onPick, onChapter3, onBack }: { profile: Profile; onPick: (k: 'frost' | 'release') => void; onChapter3: () => void; onBack: () => void }) {
   const info = STAR_INFO[profile.star - 1];
   return (
     <Backdrop tint="from-black via-[#06121f] to-black">
@@ -326,6 +348,11 @@ export function EndingChoice2({ profile, onPick, onBack }: { profile: Profile; o
           <div className="mt-2 text-xs text-amber-200/60">{profile.endings.release ? '✔ Already completed' : 'Not yet completed'}</div>
           <Btn className="mt-3" variant="gold" onClick={() => onPick('release')}>Release the Seal</Btn>
         </div>
+      </div>
+      <div className="rounded-2xl border border-pink-300/40 bg-gradient-to-r from-pink-900/30 to-black/60 p-5">
+        <div className="font-display text-lg font-black text-pink-200">✦ Chapter 3 — The Origin Rift</div>
+        <div className="mt-1 text-sm text-pink-100/80">Beyond the Cradle, the Disruption left a wound in the sky. Six rift worlds ring it — each holding a last fragment of her essence. {profile.progress >= 30 ? '✔ Cleared' : ''}</div>
+        <Btn className="mt-3" variant="gold" onClick={onChapter3}>Continue to World 25 ▶</Btn>
       </div>
       <div className="text-center text-xs italic text-violet-300/70">{ENDING_LINES.frost} / {ENDING_LINES.release}</div>
       <div><Btn onClick={onBack}>◀ Return to Menu</Btn></div>
@@ -389,7 +416,7 @@ export function Recap({ data, onDone }: { data: RecapData; onDone: () => void })
         ? { big: 'EVERFROST', small: 'SKIN UNLOCKED · FROST TRAIL SLOWS NEARBY ENEMIES', icon: '❄', color: '#aef0ff' }
         : data.ending === 'release'
           ? { big: 'THE BANISHED', small: 'POWER UNLOCKED · PRESS E · PERMANENT CRYSTALLINE STASIS', icon: '☀', color: '#fff4c8' }
-          : { big: 'SPIDER SLASH', small: 'MAXILLA UNLOCKED · PRESS R · INFINITE DAMAGE', icon: '⚡', color: '#ffffff' },
+          : { big: 'SPIDER SLASH', small: 'MAXILLA UNLOCKED · PRESS R · 50% HP DAMAGE', icon: '⚡', color: '#ffffff' },
     { big: 'VOIDWEAVER', small: `THE LEGEND OF ${data.name.toUpperCase()}`, icon: '✦', color: '#b36bff' },
   ];
   const [i, setI] = useState(0);

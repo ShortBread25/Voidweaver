@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { hexA } from './creature';
 import type { BossDef } from './data';
+import { MODELS3 } from './bossmodels3';
 
 const T = Math.PI * 2;
 const W = '#ffffff';
@@ -377,12 +378,13 @@ export const MODELS: Record<string, M> = {
   },
 };
 
+Object.assign(MODELS, MODELS3);
 export const hasModel = (id: string) => !!MODELS[id];
 
 export interface DrawOpts { flash?: number; atk?: number; unf?: number; hp?: number; alpha?: number; seed?: number }
 export function drawBoss(ctx: C, def: BossDef, x: number, y: number, R: number, t: number, o: DrawOpts = {}) {
   if (R < 2) return;
-  const m = MODELS[def.id];
+  const m = MODELS[def.model || def.id];
   ctx.save();
   ctx.globalAlpha *= o.alpha ?? 1;
   ctx.translate(x, y); ctx.scale(R, R);

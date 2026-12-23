@@ -13,11 +13,15 @@ import { AudioControl } from './components/ui';
 import Archive from './components/Archive';
 import PartyScreen from './components/PartyScreen';
 import Prologue from './components/Prologue';
+import Reunion from './components/Reunion';
+import CosmeticShop from './components/CosmeticShop';
+import Forge from './components/Forge';
+import { CustomBoss } from './game/forgeworlds';
 import {
   Collection, EndingChoice, EndingChoice2, Leaderboard, ProfileScreen, Recap, RecapData, ResultScreen, TutorialPrompt, WorldSelect,
 } from './components/Screens';
 
-type Screen = 'profile' | 'menu' | 'worlds' | 'game' | 'shop' | 'ending' | 'ending2' | 'recap' | 'leaderboard' | 'collection' | 'accounts' | 'prologue' | 'archive' | 'party' | 'shopmenu';
+type Screen = 'profile' | 'menu' | 'worlds' | 'game' | 'shop' | 'ending' | 'ending2' | 'recap' | 'leaderboard' | 'collection' | 'accounts' | 'prologue' | 'archive' | 'party' | 'shopmenu' | 'cosmetics' | 'forge' | 'reunion';
 
 interface ResultData {
   title: string; color?: string; lines: string[];
@@ -74,7 +78,7 @@ export default function App() {
   // ---- music for non-game screens
   useEffect(() => {
     if (screen === 'game') return;
-    audio.setMood(screen === 'shop' || screen === 'shopmenu' ? 'shop' : screen === 'ending' || screen === 'ending2' ? 'boss' : 'menu', screen === 'shop' || screen === 'shopmenu' ? 3 : 0);
+    audio.setMood(screen === 'shop' || screen === 'shopmenu' || screen === 'cosmetics' ? 'shop' : screen === 'ending' || screen === 'ending2' ? 'boss' : 'menu', screen === 'shop' || screen === 'shopmenu' || screen === 'cosmetics' ? 3 : 0);
     if (screen === 'ending' || screen === 'ending2') audio.setBoss(3);
   }, [screen]);
 
@@ -83,7 +87,7 @@ export default function App() {
     const h = (_from: string, m: any) => {
       if (m?.t === 'start' && party.role === 'client') {
         const pr = profRef.current; if (!pr) return;
-        startGame(m.mode as Mode, m.world || 0, m.tyrant || 0, { role: 'client' }, m.star, !!m.chaos);
+        startGame(m.mode as Mode, m.world || 0, m.tyrant || 0, { role: 'client' }, m.star, !!m.chaos, { pvp: m.pvp || null, custom: m.custom || null });
       }
     };
     party.handlers.add(h);
@@ -113,14 +117,17 @@ export default function App() {
   };
 
   // ---- starting games
-  const startGame = (mode: Mode, world = 0, tyrant = 0, net: GameConfig['net'] = null, starOverride?: number, chaosOverride?: boolean) => {
+  const startGame = (mode: Mode, world = 0, tyrant = 0, net: GameConfig['net'] = null, starOverride?: number, chaosOverride?: boolean, extra?: Partial<GameConfig>) => {
     const p = profRef.current!;
+    const duel = mode === 'pvp';
     const cfg: GameConfig = {
       mode, world, tyrant,
-      star: mode === 'endless' || mode === 'tutorial' ? 1 : starOverride ?? p.star,
-      chaos: mode === 'tutorial' ? false : chaosOverride ?? p.chaos,
-      upgrades: p.upgrades, skin: p.skin, crown: p.crown && p.crownOn, hasSlash: p.powers.includes('slash'),
-      hasBanish: p.powers.includes('banished'), forge: p.forge || {}, prismatic: !!p.prismatic && p.prismaticOn !== false, net,
+      star: mode === 'endless' || mode === 'tutorial' || duel ? 1 : starOverride ?? p.star,
+      chaos: mode === 'tutorial' || duel ? false : chaosOverride ?? p.chaos,
+      upgrades: duel ? { dash: 2, crush: 2, nova: 2, plating: 2, legs: 2, silk: 2 } : p.upgrades, skin: p.skin, crown: p.crown && p.crownOn, hasSlash: !duel && p.powers.includes('slash'),
+      binary: !duel && !!p.binary && p.binaryOn !== false,
+      ...(extra || {}),
+      hasBanish: !duel && p.powers.includes('banished'), forge: p.forge || {}, prismatic: !!p.prismatic && p.prismaticOn !== false, net,
     };
     setResult(null);
     setShopFor(null);
@@ -133,12 +140,12 @@ export default function App() {
   };
 
   /** host launches a party run: tell every guest, then start ourselves */
-  const startParty = (mode: Mode, world: number, tyrant: number) => {
+  const startParty = (mode: Mode, world: number, tyrant: number, extra?: { pvp?: GameConfig['pvp']; custom?: CustomBoss }) => {
     const p = profRef.current!;
-    const star = mode === 'endless' ? 1 : p.star;
-    party.broadcast({ t: 'start', mode, world, tyrant, star, chaos: p.chaos });
+    const star = mode === 'endless' || mode === 'pvp' ? 1 : p.star;
+    party.broadcast({ t: 'start', mode, world, tyrant, star, chaos: mode === 'pvp' ? false : p.chaos, pvp: extra?.pvp || null, custom: extra?.custom || null });
     runRef.current = zeroRun();
-    startGame(mode, world, tyrant, { role: 'host' }, star);
+    startGame(mode, world, tyrant, { role: 'host' }, star, mode === 'pvp' ? false : undefined, { pvp: extra?.pvp || null, custom: extra?.custom || null });
   };
 
   // ---- shop
@@ -187,6 +194,17 @@ export default function App() {
     const lobby = { label: 'Party Lobby', variant: 'primary' as const, onClick: () => { setResult(null); setGame(null); setPartyIntent(null); setScreen('party'); } };
     const menuBtn = { label: 'Main Menu', onClick: () => { if (inParty) party.leave(); goMenu(); } };
 
+    // ---- v2.2: PvP Singularity Duel — no story progress, small participation bounty
+    if (cfg.mode === 'pvp') {
+      const draw = res.winner === -1; const bounty = res.won ? 160 : 60;
+      np = { ...np, stardust: np.stardust + bounty }; commit(np);
+      setResult({
+        title: draw ? 'DRAW' : res.won ? 'DUEL WON' : 'DUEL LOST', color: draw ? '#ffe27a' : res.won ? '#7fe9ff' : '#ff5577',
+        lines: [draw ? 'Both teams fell together.' : res.won ? 'Your team is the last standing.' : 'Your team has been unwoven.', `Duel bounty: ✧ ${bounty}`],
+        buttons: [lobby, menuBtn],
+      });
+      return;
+    }
     // guests only keep Stardust & stats — progress belongs to the host's profile
     if (cfg.net?.role === 'client') {
       commit(np);
@@ -198,15 +216,30 @@ export default function App() {
     }
     const again = (fn: () => void) => ({ label: inParty ? 'Back to Lobby' : 'Retry', variant: 'primary' as const, onClick: inParty ? lobby.onClick : fn });
 
+    if (cfg.mode === 'custom') {
+      const bounty = res.won ? 300 : 40; np = { ...np, stardust: np.stardust + bounty }; commit(np);
+      setResult({
+        title: res.won ? 'CREATION UNMADE' : 'THE FORGE CLAIMS YOU', color: res.won ? '#ffb347' : '#ff5577',
+        lines: [`“${cfg.custom?.name}” · ${WORLDS[cfg.custom?.world ?? 0].name} hazard`, dustLine, `Forge bounty: ✧ ${bounty}`],
+        buttons: [
+          inParty ? lobby : { label: 'Rematch', variant: 'primary', onClick: () => startGame('custom', cfg.custom?.world ?? 0, 0, null, undefined, undefined, { custom: cfg.custom }) },
+          ...(inParty ? [] : [{ label: 'Back to Forge', onClick: () => { setResult(null); setGame(null); setScreen('forge'); } }]),
+          menuBtn,
+        ],
+      });
+      return;
+    }
     if (cfg.mode === 'story') {
       if (res.won) {
         np = { ...np, progress: Math.max(np.progress, g.world + 1), stars: bestKey('w' + (g.world + 1)) };
+        if (g.world === 29) { np = { ...np, binary: true, binaryOn: true, endings: { ...np.endings, origin: true } }; }
         crownCheck();
         if (!np.plusUnlocked && np.progress >= 12 && np.stardust >= PLUS_UNLOCK_DUST) { np = { ...np, plusUnlocked: true }; showToast('🕷✦ SPIDER SHOP+ UNLOCKED'); }
         commit(np);
         if (inParty) {
-          setResult({ title: 'WORLD CLEARED', color: '#7fe9ff', lines: [`World ${g.world + 1} · ${WORLDS[g.world].name}`, dustLine], buttons: [lobby, menuBtn] });
-        } else { setShopFor({ world: g.world }); setScreen('shop'); }
+          setResult({ title: g.world === 29 ? 'THE ORIGIN RIFT CLOSES' : 'WORLD CLEARED', color: '#7fe9ff', lines: [`World ${g.world + 1} · ${WORLDS[g.world].name}`, dustLine, g.world === 29 ? '✦ Binary Singularity unlocked on the host profile.' : ''], buttons: [lobby, menuBtn] });
+        } else if (g.world === 29) { setGame(null); setScreen('reunion'); }
+        else { setShopFor({ world: g.world }); setScreen('shop'); }
       } else {
         commit(np);
         setResult({
@@ -274,8 +307,8 @@ export default function App() {
       if (res.won) {
         if (m === 'finale-grey') np = { ...np, skins: Array.from(new Set([...np.skins, 'grey'])), endings: { ...np.endings, grey: true }, stars: bestKey('grey'), progress: Math.max(np.progress, 12) };
         else if (m === 'finale-all') np = { ...np, powers: Array.from(new Set([...np.powers, 'slash'])), endings: { ...np.endings, all: true }, stars: bestKey('all'), progress: Math.max(np.progress, 12) };
-        else if (m === 'finale-frost') np = { ...np, skins: Array.from(new Set([...np.skins, 'everfrost'])), skin: 'everfrost', endings: { ...np.endings, frost: true }, stars: bestKey('frost'), progress: 24 };
-        else np = { ...np, powers: Array.from(new Set([...np.powers, 'banished'])), endings: { ...np.endings, release: true }, stars: bestKey('release'), progress: 24 };
+        else if (m === 'finale-frost') np = { ...np, skins: Array.from(new Set([...np.skins, 'everfrost'])), skin: 'everfrost', endings: { ...np.endings, frost: true }, stars: bestKey('frost'), progress: Math.max(np.progress, 24) };
+        else np = { ...np, powers: Array.from(new Set([...np.powers, 'banished'])), endings: { ...np.endings, release: true }, stars: bestKey('release'), progress: Math.max(np.progress, 24) };
         crownCheck();
         commit(np);
         if (inParty) { setResult({ title: 'ENDING ACHIEVED', color: '#ffe27a', lines: [dustLine], buttons: [lobby, menuBtn] }); return; }
@@ -323,7 +356,7 @@ export default function App() {
       <>
         <Menu
           profile={p} onUpdate={update}
-          onStory={() => startStory(p.progress >= 24 ? 0 : Math.min(p.progress, 23))}
+          onStory={() => startStory(p.progress >= 30 ? 0 : Math.min(p.progress, 29))}
           onWorlds={() => setScreen('worlds')}
           onEndless={() => startGame('endless')}
           onTutorial={() => startGame('tutorial')}
@@ -338,6 +371,8 @@ export default function App() {
           onParty={(i) => { setPartyIntent(i); setScreen('party'); }}
           onShop={() => setScreen('shopmenu')}
           onPrologue={() => setScreen('prologue')}
+          onCosmetics={() => setScreen('cosmetics')}
+          onForgeWorlds={() => setScreen('forge')}
         />
         {tutPrompt && !p.tutorialDone && screen === 'menu' && (
           <TutorialPrompt
@@ -351,6 +386,12 @@ export default function App() {
     body = <WorldSelect profile={p} onPick={(i) => startStory(i)} onBack={() => setScreen('menu')} />;
   } else if (screen === 'collection') {
     body = <Collection profile={p} onUpdate={update} onBack={() => setScreen('menu')} />;
+  } else if (screen === 'cosmetics') {
+    body = <CosmeticShop profile={p} onUpdate={update} onBack={() => setScreen('menu')} />;
+  } else if (screen === 'forge') {
+    body = <Forge profile={p} onUpdate={update} onBack={() => setScreen('menu')} onBattle={(c) => startGame('custom', c.world, 0, null, undefined, undefined, { custom: c })} />;
+  } else if (screen === 'reunion') {
+    body = <Reunion name={p.name} onDone={() => goMenu(false)} />;
   } else if (screen === 'archive') {
     body = <Archive profile={p} onBack={() => setScreen('menu')} />;
   } else if (screen === 'party') {
@@ -371,6 +412,7 @@ export default function App() {
       <EndingChoice2
         profile={p}
         onPick={(k) => { runRef.current = zeroRun(); startGame(k === 'frost' ? 'finale-frost' : 'finale-release', 23); }}
+        onChapter3={() => startStory(24)}
         onBack={() => goMenu()}
       />
     );
